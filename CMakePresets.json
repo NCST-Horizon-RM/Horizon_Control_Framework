@@ -116,6 +116,24 @@
             }
         },
         {
+            "name": "H723-1_Zhongzhuang_Shoot-Debug",
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/Boards/H723/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "ACTIVE_APP": "1_Zhongzhuang_Shoot"
+            }
+        },
+        {
+            "name": "H723-1_Zhongzhuang_Shoot-Release",
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/Boards/H723/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "ACTIVE_APP": "1_Zhongzhuang_Shoot"
+            }
+        },
+        {
             "name": "H723-5_Balance_leg_wheel_chassis-Debug",
             "inherits": "base",
             "toolchainFile": "${sourceDir}/Boards/H723/cmake/gcc-arm-none-eabi.cmake",
@@ -182,6 +200,14 @@
         {
             "name": "H723-1_Catapult_Hero-Release",
             "configurePreset": "H723-1_Catapult_Hero-Release"
+        },
+        {
+            "name": "H723-1_Zhongzhuang_Shoot-Debug",
+            "configurePreset": "H723-1_Zhongzhuang_Shoot-Debug"
+        },
+        {
+            "name": "H723-1_Zhongzhuang_Shoot-Release",
+            "configurePreset": "H723-1_Zhongzhuang_Shoot-Release"
         },
         {
             "name": "H723-5_Balance_leg_wheel_chassis-Debug",
