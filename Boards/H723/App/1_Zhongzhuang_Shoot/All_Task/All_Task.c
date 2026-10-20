@@ -73,14 +73,25 @@ void Motor_Task(void *argument)
 
     motor_DWT_Count = DWT->CYCCNT;
     Shoot_Control_Init();
+    // Gimbal_Control_Init();
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         motor_period_s = DWT_GetDeltaT(&motor_DWT_Count);
 
-        Shoot_Control_Task(&shoot_motors, motor_period_s);
-        //Gimbal_Control_Task(&gimbal_motors,&IMU_Data);
+        // 每周期从零开始，未启用的模块不会沿用上周期的电流指令。
+        Shoot_Control_Output_t shoot_output = {0};
+        Gimbal_Control_Output_t gimbal_output = {0};
+        Shoot_Control_Task(&shoot_motors, motor_period_s, &shoot_output);
+        //
+        // Gimbal_Control_Task(&gimbal_motors, &IMU_Data, &gimbal_output);
+
+        DM_Motor_Send(&hfdcan3, 0x3FE,
+                      shoot_output.feed_current,
+                      gimbal_output.yaw_current,
+                      gimbal_output.pitch_current,
+                      0);
 
     }
 }

@@ -35,6 +35,7 @@ OFFLINE_NODE(&DBUS.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 UART_RX_NODE(&huart7, 921600,0,0, 21, VT13_RX_DATA, NULL, 21, &VT13, VT13_Resolved);
 OFFLINE_NODE(&VT13.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
+
 UART_RX_NODE(&huart1, 115200, 0,0,0, Referee_Rx_Buf[0], Referee_Rx_Buf[1], REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
 OFFLINE_NODE(&Referee.offline, REFEREE_OFFLINE_TIME, GROUP_NONE);
 
@@ -56,7 +57,7 @@ OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_R.offline, MOTOR_OFFLINE_TIME, 
 CAN_RX_NODE(FDCAN2, 0x203, &shoot_motors.DJI_3508_Second_Shoot_U, DJI_Motor_Resolve);
 OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
 
-CAN_RX_NODE(FDCAN3, 0x301, &shoot_motors.DM4310_Feed, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN3, 0x11, &shoot_motors.DM4310_Feed, DM_1to4_Resolve);
 OFFLINE_NODE(&shoot_motors.DM4310_Feed.offline, MOTOR_OFFLINE_TIME, SHOOT);
 
 CAN_RX_NODE(FDCAN3, 0x302, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);

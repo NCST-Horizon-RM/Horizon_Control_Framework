@@ -83,8 +83,14 @@ void Automatic_Shoot_Control(const Shoot_Motor_Group_t *g_motor)
 /**
  * @brief 发射总控制任务
  */
-void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt)
+void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
+                        Shoot_Control_Output_t *output)
 {
+    if (output == NULL) {
+        System_State_Report(ID_SHOOT, STATUS_ERROR);
+        return;
+    }
+    *output = (Shoot_Control_Output_t){0};
     // 空指针保护
     if (g_motor == NULL ) {
         System_State_Report(ID_SHOOT, STATUS_ERROR);
@@ -215,7 +221,7 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt)
 
     DJI_Motor_Send(&hfdcan1,0x200,shoot_ctrl.First_Lfire_S.Output,shoot_ctrl.First_Rfire_S.Output,shoot_ctrl.First_Ufire_S.Output,0);
     DJI_Motor_Send(&hfdcan2,0x200,shoot_ctrl.Second_Lfire_S.Output,shoot_ctrl.Second_Rfire_S.Output,shoot_ctrl.Second_Ufire_S.Output,0);
-    DJI_Motor_Send(&hfdcan3,0x300,shoot_ctrl.Bmotor_S.Output,0,0,0 );
+    output->feed_current = shoot_ctrl.Bmotor_S.Output;
 }
 
 /**

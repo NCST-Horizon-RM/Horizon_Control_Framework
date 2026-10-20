@@ -42,8 +42,14 @@ uint8_t Gimbal_Control_Init(void)
 /**
 \ * @brief 云台控制任务
  */
-void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor,const IMU_Data_t *g_imu)
+void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *g_imu,
+                         Gimbal_Control_Output_t *output)
 {
+    if (output == NULL) {
+        System_State_Report(ID_GIMBAL, STATUS_ERROR);
+        return;
+    }
+    *output = (Gimbal_Control_Output_t){0};
     // 空指针保护
     if (g_motor == NULL || g_imu == NULL) {
         System_State_Report(ID_GIMBAL, STATUS_ERROR);
@@ -80,10 +86,7 @@ void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor,const IMU_Data_t *g
         PID_Calculate(&gimbal_ctrl.Pitch_S,g_imu->gyro[1],gimbal_ctrl.Pitch_P.Output - gimbal_cmd.target_pitch_rate);
     }
 
-    DM_Motor_Send(&hfdcan3, 0x3FE,
-                            0,
-                           (int16_t)gimbal_ctrl.Yaw_S.Output,
-                           (int16_t)gimbal_ctrl.Pitch_S.Output,
-                           0);
+    output->yaw_current = gimbal_ctrl.Yaw_S.Output;
+    output->pitch_current = gimbal_ctrl.Pitch_S.Output;
 
 }
