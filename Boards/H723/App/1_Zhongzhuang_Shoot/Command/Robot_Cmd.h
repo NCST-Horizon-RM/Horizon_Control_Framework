@@ -51,6 +51,11 @@ typedef struct {
     float friction_rpm;      // 摩擦轮目标转速
     bool trigger_single;     // 单发
     bool trigger_auto;       // 连发
+    float heat_max;
+    float heat_now;
+    float cool;
+    uint8_t last_fn1;
+    uint8_t last_S1 ;
     uint8_t bullet_speed;    // 目标射速
 } Shoot_Cmd_t;
 
@@ -60,5 +65,10 @@ extern Shoot_Cmd_t   shoot_cmd;
 
 void Robot_Cmd_Init(void);
 void Robot_Cmd_Update(void);
+void DualBoard_CAN_Rx_Callback(void *instance, uint8_t *data);
+
+void Vision_UART_Rx_Callback(uint8_t *Data,
+                             void *device_ptr,
+                             uint16_t size);
 
 #endif //H7_FRAMEWORK_ROBOT_CMD_H

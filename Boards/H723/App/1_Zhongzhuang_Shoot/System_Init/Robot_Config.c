@@ -9,6 +9,8 @@
 #include "VT13.h"
 #include "Referee.h"
 #include "Robot_Config.h"
+#include "Aim_Vision.h"
+#include "DualBoard_Frame.h"
 #include "Comm_DualBoard.h"
 #include "Power_CAP.h"
 #include "System_State.h"
@@ -19,14 +21,15 @@
 Gimbal_Motor_Group_t gimbal_motors;
 Shoot_Motor_Group_t shoot_motors;
 
-Referee_Data_t Referee;
-static uint8_t Referee_Rx_Buf[2][REFEREE_RXFRAME_LENGTH]__attribute__((section(".RAM_D2")));
 VT13_Typedef VT13 = {0};
 static uint8_t VT13_RX_DATA[21]__attribute__((section(".RAM_D2")));
 DBUS_Typedef DBUS = {0};
 static uint8_t DBUS_RX_DATA[18]__attribute__((section(".RAM_D2")));
 Cap_t cap;
-
+Referee_Data_t Referee = {0};
+C2G_t C2G = {0};
+static uint8_t VISION_RX_DATA[19];
+Vision_Recv_t vision_Recv;
 /* ================= 链接器段自动注册 ================= */
 
 UART_RX_NODE(&huart5, 100000,0,0, 18, DBUS_RX_DATA, NULL, 18, &DBUS, DBUS_Resolved);
@@ -35,35 +38,36 @@ OFFLINE_NODE(&DBUS.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 UART_RX_NODE(&huart7, 921600,0,0, 21, VT13_RX_DATA, NULL, 21, &VT13, VT13_Resolved);
 OFFLINE_NODE(&VT13.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
+UART_RX_NODE(&huart1, 115200,0,0, 19, VISION_RX_DATA, NULL, 19, &vision_Recv, Vision_UART_Rx_Callback);
+OFFLINE_NODE(&vision_Recv.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
-UART_RX_NODE(&huart1, 115200, 0,0,0, Referee_Rx_Buf[0], Referee_Rx_Buf[1], REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
-OFFLINE_NODE(&Referee.offline, REFEREE_OFFLINE_TIME, GROUP_NONE);
+// CAN_RX_NODE(FDCAN3, 0x232, &C2G, DualBoard_CAN_Rx_Callback);
 
-CAN_RX_NODE(FDCAN1, 0x201, &shoot_motors.DJI_3508_First_Shoot_L, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_L.offline, MOTOR_OFFLINE_TIME, SHOOT);
+// CAN_RX_NODE(FDCAN1, 0x201, &shoot_motors.DJI_3508_First_Shoot_L, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_L.offline, MOTOR_OFFLINE_TIME, SHOOT);
+//
+// CAN_RX_NODE(FDCAN1, 0x202, &shoot_motors.DJI_3508_First_Shoot_R, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_R.offline, MOTOR_OFFLINE_TIME, SHOOT);
+//
+// CAN_RX_NODE(FDCAN1, 0x203, &shoot_motors.DJI_3508_First_Shoot_U, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
+//
+// CAN_RX_NODE(FDCAN1, 0x205, &shoot_motors.DJI_3508_Second_Shoot_L, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_L.offline, MOTOR_OFFLINE_TIME, SHOOT);
+//
+// CAN_RX_NODE(FDCAN1, 0x206, &shoot_motors.DJI_3508_Second_Shoot_R, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_R.offline, MOTOR_OFFLINE_TIME, SHOOT);
+//
+// CAN_RX_NODE(FDCAN1, 0x207, &shoot_motors.DJI_3508_Second_Shoot_U, DJI_Motor_Resolve);
+// OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
 
-CAN_RX_NODE(FDCAN1, 0x202, &shoot_motors.DJI_3508_First_Shoot_R, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_R.offline, MOTOR_OFFLINE_TIME, SHOOT);
-
-CAN_RX_NODE(FDCAN1, 0x203, &shoot_motors.DJI_3508_First_Shoot_U, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
-
-CAN_RX_NODE(FDCAN2, 0x201, &shoot_motors.DJI_3508_Second_Shoot_L, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_L.offline, MOTOR_OFFLINE_TIME, SHOOT);
-
-CAN_RX_NODE(FDCAN2, 0x202, &shoot_motors.DJI_3508_Second_Shoot_R, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_R.offline, MOTOR_OFFLINE_TIME, SHOOT);
-
-CAN_RX_NODE(FDCAN2, 0x203, &shoot_motors.DJI_3508_Second_Shoot_U, DJI_Motor_Resolve);
-OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
-
-CAN_RX_NODE(FDCAN3, 0x11, &shoot_motors.DM4310_Feed, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN2, 0x301, &shoot_motors.DM4310_Feed, DM_1to4_Resolve);
 OFFLINE_NODE(&shoot_motors.DM4310_Feed.offline, MOTOR_OFFLINE_TIME, SHOOT);
 
-CAN_RX_NODE(FDCAN3, 0x302, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN2, 0x302, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);
 OFFLINE_NODE(&gimbal_motors.DM4310_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
-CAN_RX_NODE(FDCAN3, 0x303, &gimbal_motors.DM4310_Pitch, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN2, 0x303, &gimbal_motors.DM4310_Pitch, DM_1to4_Resolve);
 OFFLINE_NODE(&gimbal_motors.DM4310_Pitch.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
 // 设备通过链接器段自动装配，无需运行时注册

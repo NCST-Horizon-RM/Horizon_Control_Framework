@@ -11,8 +11,11 @@
 #include "LK_Motor.h"
 #include "Referee.h"
 #include "DBUS.h"
+#include "Aim_Vision.h"
+#include "DualBoard_Frame.h"
 #include "VT13.h"
 #include "Power_CAP.h"
+
 
 typedef struct __attribute__((aligned(4))){
     DM_MOTOR_DATA_Typedef DM4310_Pitch;
@@ -36,6 +39,8 @@ extern Referee_Data_t Referee;
 extern DBUS_Typedef   DBUS;
 extern VT13_Typedef   VT13;
 extern Cap_t          cap;
+extern C2G_t C2G;
+extern Vision_Recv_t vision_Recv;
 
 extern BSP_PWM_t imu_heater_pwm;
 extern BSP_PWM_t trigger_pwm;
