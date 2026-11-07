@@ -10,6 +10,7 @@
 #include "Robot_Config.h"
 #include "Robot_Cmd.h"
 #include "Vofa.h"
+#include "../../../../H723/Core/Inc/fdcan.h"
 
 static Gimbal_Ctrl_Block_t gimbal_ctrl;
 

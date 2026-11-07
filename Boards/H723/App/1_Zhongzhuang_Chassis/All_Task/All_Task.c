@@ -72,7 +72,6 @@ void Motor_Task(void *argument)
 
     motor_DWT_Count = DWT->CYCCNT;
     Chassis_Control_Init();
-    //Shoot_Control_Init();
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);

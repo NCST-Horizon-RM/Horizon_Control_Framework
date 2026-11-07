@@ -14,6 +14,13 @@
 
 static Shoot_Ctrl_Block_t shoot_ctrl;
 
+// 提前返回时也明确停止本模块的电机，不依赖 Motor_Task 补发零电流。
+static void Shoot_Stop_Output(void)
+{
+    DJI_Motor_Send(&hfdcan1, 0x200, 0, 0, 0, 0);
+    DM_Motor_Send(&hfdcan2, 0x3FE, 0, 0, 0, 0);
+}
+
 /**
  * @brief 发射机构控制初始化
  * @param MOTOR 发射机构电机总结构体指针
@@ -21,27 +28,27 @@ static Shoot_Ctrl_Block_t shoot_ctrl;
  */
 uint8_t Shoot_Control_Init(void)
 {
-    shoot_ctrl.motor_ratio = 10.0f;//拨盘电机减速比
+    shoot_ctrl.motor_ratio = 1.0f;//拨盘电机减速比
     shoot_ctrl.feed_ratio = 1.0f;//拨盘齿轮减速比
     shoot_ctrl.slot_num = 6.0f;//拨盘一圈弹槽数量
-    shoot_ctrl.use_smoothing = 1;//不开启平滑连发
+    shoot_ctrl.use_smoothing = 0;//不开启平滑连发
     shoot_ctrl.dir_sign = 1;//拨盘旋向为反
     shoot_ctrl.Feeder_Count.target_freq = 1;//目标弹频
 
     shoot_ctrl.First_Lfire_speed  = -5800.0f; //一级左摩擦轮目标转速
     shoot_ctrl.First_Rfire_speed  = 5800.0f;  //一级右摩擦轮目标转速
     shoot_ctrl.First_Ufire_speed  = 5800.0f;  //一级上摩擦轮目标转速
-    shoot_ctrl.Second_Lfire_speed = -5800.0f; //二级左摩擦轮目标转速
-    shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
-    shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
+    // shoot_ctrl.Second_Lfire_speed = -5800.0f; //二级左摩擦轮目标转速
+    // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
+    // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
 
     shoot_ctrl.Counts_Shoot=shoot_ctrl.motor_ratio * shoot_ctrl.feed_ratio * 8192.0f / shoot_ctrl.slot_num;//计算拨盘每一发需要的编码器值
     // 拨盘电机PID参数初始化
-    float PID_Bmotor_P[3] = {1.0f,   0.0f,  0.0f};
-    PID_Init(&shoot_ctrl.Bmotor_P, 2000.0f, 30.0f, PID_Bmotor_P,
+    float PID_Bmotor_P[3] = {0.2f,   0.0f,  0.0f};
+    PID_Init(&shoot_ctrl.Bmotor_P, 80.0f, 30.0f, PID_Bmotor_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Bmotor_S[3] = {1.0f,   0.0f,   0.0f};
-    PID_Init(&shoot_ctrl.Bmotor_S, 8000.0f, 20.0f, PID_Bmotor_S,
+    float PID_Bmotor_S[3] = {-0.6f,   0.0f,   0.0f};
+    PID_Init(&shoot_ctrl.Bmotor_S, 15.0f, 0.0f, PID_Bmotor_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //六个摩擦轮 PID参数初始化
     float PID_First_Lfire_S[3] = {10.0f,   0.0f,  0.0f};
@@ -56,17 +63,17 @@ uint8_t Shoot_Control_Init(void)
     PID_Init(&shoot_ctrl.First_Ufire_S, 16000.0f, 1000.0f, PID_First_Ufire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_Second_Lfire_S[3] = {10.0f,   0.0f,   0.0f};
-    PID_Init(&shoot_ctrl.Second_Lfire_S, 16000.0f, 1000.0f, PID_Second_Lfire_S,
-             0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-
-    float PID_Second_Rfire_S[3] = {10.0f,   0.0f,   0.0f};
-    PID_Init(&shoot_ctrl.Second_Rfire_S, 16000.0f, 1000.0f, PID_Second_Rfire_S,
-             0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-
-    float PID_Second_Ufire_S[3] = {10.0f,   0.0f,   0.0f};
-    PID_Init(&shoot_ctrl.Second_Ufire_S, 16000.0f, 1000.0f, PID_Second_Ufire_S,
-             0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
+    // float PID_Second_Lfire_S[3] = {10.0f,   0.0f,   0.0f};
+    // PID_Init(&shoot_ctrl.Second_Lfire_S, 16000.0f, 1000.0f, PID_Second_Lfire_S,
+    //          0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
+    //
+    // float PID_Second_Rfire_S[3] = {10.0f,   0.0f,   0.0f};
+    // PID_Init(&shoot_ctrl.Second_Rfire_S, 16000.0f, 1000.0f, PID_Second_Rfire_S,
+    //          0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
+    //
+    // float PID_Second_Ufire_S[3] = {10.0f,   0.0f,   0.0f};
+    // PID_Init(&shoot_ctrl.Second_Ufire_S, 16000.0f, 1000.0f, PID_Second_Ufire_S,
+    //          0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //向系统下发发射当前状态，准备中
     System_State_Report(ID_SHOOT, STATUS_PREPARING);
     return 1;
@@ -83,17 +90,14 @@ void Automatic_Shoot_Control(const Shoot_Motor_Group_t *g_motor)
 /**
  * @brief 发射总控制任务
  */
-void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
-                        Shoot_Control_Output_t *output)
-{
-    if (output == NULL) {
-        System_State_Report(ID_SHOOT, STATUS_ERROR);
-        return;
-    }
-    *output = (Shoot_Control_Output_t){0};
+void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
+    static uint32_t last_shot_time = 0;
+    static bool is_init = false;
+    static float smooth_ref = 0.0f;
     // 空指针保护
     if (g_motor == NULL ) {
         System_State_Report(ID_SHOOT, STATUS_ERROR);
+        Shoot_Stop_Output();
         return;
     }
     // 状态汇报
@@ -113,14 +117,15 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
         shoot_ctrl.First_Lfire_speed = 0.0f;
         shoot_ctrl.First_Rfire_speed = 0.0f;
         shoot_ctrl.First_Ufire_speed = 0.0f;
-        shoot_ctrl.Second_Lfire_speed = 0.0f;
-        shoot_ctrl.Second_Rfire_speed = 0.0f;
-        shoot_ctrl.Second_Ufire_speed = 0.0f;
+        // shoot_ctrl.Second_Lfire_speed = 0.0f;
+        // shoot_ctrl.Second_Rfire_speed = 0.0f;
+        // shoot_ctrl.Second_Ufire_speed = 0.0f;
         shoot_ctrl.Bmotor_P.Ref = g_motor->DM4310_Feed.Angle_Infinite;
+        smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
+        is_init = false;
+        Shoot_Stop_Output();
+        return;
     }
-    static uint32_t last_shot_time = 0;
-    static bool is_init =false;
-    static float smooth_ref = 0.0f;
     // 发弹检测
     bool bullet_fired = Update_Shoot_Det_Dynamic(
         g_motor->DJI_3508_First_Shoot_L.Speed_now,
@@ -130,30 +135,28 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
     // 根据剩余热量计算动态弹频
     //shoot_ctrl.Feeder_Count.target_freq = Heat_Freq_Ctrl(0.4f,shoot_cmd.heat_max,shoot_cmd.heat_now,shoot_cmd.cool,bullet_fired,dt,18,10);
 
-//包含摩擦轮是否开启
+    //包含摩擦轮是否开启
     if (shoot_cmd.mode == SHOOT_CMD_READY)
     {
-        // 摩擦轮暂时停用（只保留拨弹盘）
-        // shoot_ctrl.First_Lfire_speed = 0.0f;
-        // shoot_ctrl.First_Rfire_speed = 0.0f;
-        // shoot_ctrl.First_Ufire_speed = 0.0f;
+        shoot_ctrl.First_Lfire_speed = 0.0f;
+        shoot_ctrl.First_Rfire_speed = 0.0f;
+        shoot_ctrl.First_Ufire_speed = 0.0f;
         // shoot_ctrl.Second_Lfire_speed = 0.0f;
         // shoot_ctrl.Second_Rfire_speed = 0.0f;
         // shoot_ctrl.Second_Ufire_speed = 0.0f;
         shoot_ctrl.Bmotor_P.Ref = smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
         shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / (shoot_ctrl.Counts_Shoot) - 0.1f);
 
-        // READY 硬清零：清 PID 历史并直接输出 0，保证 S2=3 时拨盘一定不出力
+        // READY 硬清零：清 PID 历史并发送零电流，停止摩擦轮和拨盘。
         PID_Clear(&shoot_ctrl.Bmotor_P);
         PID_Clear(&shoot_ctrl.Bmotor_S);
-        output->feed_current = 0.0f;
+        Shoot_Stop_Output();
         return;
     }
     if (shoot_cmd.mode == SHOOT_CMD_RUN || shoot_cmd.mode == SHOOT_CMD_FIRE) {
-        // 摩擦轮暂时停用（只保留拨弹盘）
-        // shoot_ctrl.First_Lfire_speed  = 5800.0f; //一级左摩擦轮目标转速
-        // shoot_ctrl.First_Rfire_speed  = 5800.0f;  //一级右摩擦轮目标转速
-        // shoot_ctrl.First_Ufire_speed  = 5800.0f;  //一级上摩擦轮目标转速
+        shoot_ctrl.First_Lfire_speed  = -5800.0f; //一级左摩擦轮目标转速
+        shoot_ctrl.First_Rfire_speed  = -5800.0f;  //一级右摩擦轮目标转速
+        shoot_ctrl.First_Ufire_speed  = -5800.0f;  //一级上摩擦轮目标转速
         // shoot_ctrl.Second_Lfire_speed = 5800.0f; //二级左摩擦轮目标转速
         // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
         // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
@@ -161,7 +164,7 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
         {
             smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
             // 注意：必须和 READY 分支一致，乘上 dir_sign，否则目标会变成当前位置的镜像
-            shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / shoot_ctrl.Counts_Shoot - 0.1f);
+            shoot_ctrl.Feeder_Count.target_pos_cnt = (float)shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / shoot_ctrl.Counts_Shoot - 0.1f);
             is_init = true;
         }
         uint32_t now = HAL_GetTick();
@@ -180,8 +183,7 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
                     System_State_Report(ID_SHOOT, STATUS_ERROR);
                     shoot_ctrl.Bmotor_P.Ref = smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
                     // 同样要乘 dir_sign，和 READY / is_init 两处保持一致
-                    shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / (shoot_ctrl.Counts_Shoot) - 0.1f);
-                    // DJI_Motor_Send(&hfdcan3,0x200,0,0,0,0);  // 摩擦轮已停用
+                    shoot_ctrl.Feeder_Count.target_pos_cnt = (float)shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / (shoot_ctrl.Counts_Shoot) - 0.1f);
                 }
                 last_shot_time = now;
             }
@@ -212,29 +214,35 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
             smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
         }
     }
-    // 摩擦轮目标/输出暂时停用（只保留拨弹盘）
-    // shoot_ctrl.First_Lfire_S.Ref=shoot_ctrl.First_Lfire_speed;
-    // shoot_ctrl.First_Rfire_S.Ref=shoot_ctrl.First_Rfire_speed;
-    // shoot_ctrl.First_Ufire_S.Ref=shoot_ctrl.First_Ufire_speed;
+    shoot_ctrl.First_Lfire_S.Ref=shoot_ctrl.First_Lfire_speed;
+    shoot_ctrl.First_Rfire_S.Ref=shoot_ctrl.First_Rfire_speed;
+    shoot_ctrl.First_Ufire_S.Ref=shoot_ctrl.First_Ufire_speed;
     // shoot_ctrl.Second_Lfire_S.Ref=shoot_ctrl.Second_Lfire_speed;
     // shoot_ctrl.Second_Rfire_S.Ref=shoot_ctrl.Second_Rfire_speed;
     // shoot_ctrl.Second_Ufire_S.Ref=shoot_ctrl.Second_Ufire_speed;
     shoot_ctrl.Bmotor_P.Ref=smooth_ref;
 
-    // PID_Calculate(&shoot_ctrl.First_Lfire_S, g_motor->DJI_3508_First_Shoot_L.Speed_now, shoot_ctrl.First_Lfire_S.Ref);
-    // PID_Calculate(&shoot_ctrl.First_Rfire_S, g_motor->DJI_3508_First_Shoot_R.Speed_now, shoot_ctrl.First_Rfire_S.Ref);
-    // PID_Calculate(&shoot_ctrl.First_Ufire_S, g_motor->DJI_3508_First_Shoot_U.Speed_now, shoot_ctrl.First_Ufire_S.Ref);
+    PID_Calculate(&shoot_ctrl.First_Lfire_S, g_motor->DJI_3508_First_Shoot_L.Speed_now, shoot_ctrl.First_Lfire_S.Ref);
+    PID_Calculate(&shoot_ctrl.First_Rfire_S, g_motor->DJI_3508_First_Shoot_R.Speed_now, shoot_ctrl.First_Rfire_S.Ref);
+    PID_Calculate(&shoot_ctrl.First_Ufire_S, g_motor->DJI_3508_First_Shoot_U.Speed_now, shoot_ctrl.First_Ufire_S.Ref);
     // PID_Calculate(&shoot_ctrl.Second_Lfire_S, g_motor->DJI_3508_Second_Shoot_L.Speed_now, shoot_ctrl.Second_Lfire_S.Ref);
     // PID_Calculate(&shoot_ctrl.Second_Rfire_S, g_motor->DJI_3508_Second_Shoot_R.Speed_now, shoot_ctrl.Second_Rfire_S.Ref);
     // PID_Calculate(&shoot_ctrl.Second_Ufire_S, g_motor->DJI_3508_Second_Shoot_U.Speed_now, shoot_ctrl.Second_Ufire_S.Ref);
     PID_Calculate(&shoot_ctrl.Bmotor_P, g_motor->DM4310_Feed.Angle_Infinite, shoot_ctrl.Bmotor_P.Ref);
     PID_Calculate(&shoot_ctrl.Bmotor_S, g_motor->DM4310_Feed.Speed_now, shoot_ctrl.Bmotor_P .Output);
 
-    // DJI_Motor_Send(&hfdcan1,0x200,shoot_ctrl.First_Lfire_S.Output,shoot_ctrl.First_Rfire_S.Output,shoot_ctrl.First_Ufire_S.Output,0);
-    // DJI_Motor_Send(&hfdcan1,0x1FF,shoot_ctrl.Second_Lfire_S.Output,shoot_ctrl.Second_Rfire_S.Output,shoot_ctrl.Second_Ufire_S.Output,0);
-    output->feed_current = shoot_ctrl.Bmotor_S.Output;
+    DJI_Motor_Send(&hfdcan1,0x200,shoot_ctrl.First_Lfire_S.Output,shoot_ctrl.First_Rfire_S.Output,shoot_ctrl.First_Ufire_S.Output,0);
+    //DJI_Motor_Send(&hfdcan1,0x1FF,shoot_ctrl.Second_Lfire_S.Output,shoot_ctrl.Second_Rfire_S.Output,shoot_ctrl.Second_Ufire_S.Output,0);
+    // FDCAN2：拨盘反馈 0x301 对应第 1 路。
+    float feed_current = 0.0f;
+    if (!is_system_locked &&
+        (shoot_cmd.mode == SHOOT_CMD_RUN ||
+         shoot_cmd.mode == SHOOT_CMD_FIRE))
+    {
+        feed_current = shoot_ctrl.Bmotor_S.Output;
+    }
+    DM_Motor_Send(&hfdcan2, 0x3FE, feed_current, 0, 0, 0);
 }
-
 /**
  * @brief  动态 dt 射击检测函数
  * @param  speed1: 摩擦轮1转速

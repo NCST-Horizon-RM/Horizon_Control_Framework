@@ -75,14 +75,8 @@ typedef struct {
 #define TIMEOUT_DURATION  (14.0f * BASE_DT)      // 超时时间
 #define COOLDOWN_DURATION (2.0f * BASE_DT)       // 冷却时间
 
-// 拨盘电流指令交给 Motor_Task；摩擦轮仍在本模块通过 FDCAN1/2 发送。
-typedef struct {
-    float feed_current;
-} Shoot_Control_Output_t;
-
 uint8_t Shoot_Control_Init(void);
-void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt,
-                        Shoot_Control_Output_t *output);
+void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt);
 bool Update_Shoot_Det_Dynamic(float speed1, float speed2, float dt, ShootDet_t *det);
 float Heat_Freq_Ctrl(float kp, float heat_max,float heat_now,float cool, bool is_shot, float dt, float max_freq, float remain_heat);
 

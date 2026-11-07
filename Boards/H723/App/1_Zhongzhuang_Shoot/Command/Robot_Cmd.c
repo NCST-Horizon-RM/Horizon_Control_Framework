@@ -14,6 +14,7 @@
 #include "usart.h"
 #include "VT13.h"
 #include "IMU_Task.h"
+#include <math.h>
 
 #define PITCH_MAX              25.0f
 #define PITCH_MIN             -20.0f
@@ -32,6 +33,7 @@
 #define KB_YAW_COEF            2.0f
 
 #define YAW_ZERO               5100
+#define VISION_TRACK_ONLY       1
 // --- 本地静态内存缓存 ---
 
 Chassis_Cmd_t chassis_cmd = {0};
@@ -47,7 +49,6 @@ static void Cmd_Handle_Safe_Mode(void);
 static void Cmd_Update_Remote_Ctrl(void);
 static void Cmd_Update_Mouse_Key(void);
 static void Cmd_DualBoard_Sync(void);
-
 
 void Robot_Cmd_Init(void)
 {
@@ -69,6 +70,10 @@ void Robot_Cmd_Update(void)
     else {
         Cmd_Update_Remote_Ctrl();
     }
+
+    // 档位边沿检测：放在所有分支之后，保证安全模式/键鼠模式也在跟踪 S1，
+    // 避免遥控恢复或切回遥控模式时把旧档位误判成"刚进入下档"而多打一发。
+    shoot_cmd.last_S1 = DBUS.Remote.S1;
 
     if (!vision_Recv.offline.is_online) {
         System_State_Report(ID_VISION,STATUS_LOST);
@@ -104,10 +109,10 @@ static void Cmd_Handle_Safe_Mode(void)
  */
 static void Cmd_Update_Remote_Ctrl(void)
 {
-    // 底盘
+    //底盘
     chassis_cmd.target_vx = (float)DBUS.Remote.CH1 * RC_ROCKER_XY_COEF;
     chassis_cmd.target_vy = -(float)DBUS.Remote.CH0 * RC_ROCKER_XY_COEF;
-    chassis_cmd.target_vw =-(float)DBUS.Remote.Dial * RC_ROCKER_VW_COEF;
+    float active_vw       = -(float)DBUS.Remote.Dial * RC_ROCKER_VW_COEF;
     //云台
     if (vision_Recv.target_found==1 && DBUS.Remote.S1!=1 && vision_Recv.offline.is_online) {
         gimbal_cmd.mode = GIMBAL_CMD_AUTO_AIM;
@@ -117,7 +122,7 @@ static void Cmd_Update_Remote_Ctrl(void)
 
         gimbal_cmd.target_pitch_rate = vision_Recv.pitch_plan * DEG2RAD;
         gimbal_cmd.target_pitch = -vision_Recv.pitch;
-        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, -31.0f, 13.0f);
+        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
     }
     else{
         gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
@@ -127,36 +132,24 @@ static void Cmd_Update_Remote_Ctrl(void)
 
         gimbal_cmd.target_pitch_rate = (float)DBUS.Remote.CH3*RC_PITCH_COEF;
         gimbal_cmd.target_pitch -= gimbal_cmd.target_pitch_rate;
-        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, -31.0f, 13.0f);
-
+        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
     }
-
     //发射
-    shoot_cmd.mode = SHOOT_CMD_READY;
-    shoot_cmd.heat_max = C2G.heat_large;
-    shoot_cmd.heat_now = C2G.heat_last;
-    shoot_cmd.cool = C2G.cooling;
-    shoot_cmd.trigger_single = (DBUS.Remote.S2==1 && shoot_cmd.last_fn1==3);
-    shoot_cmd.trigger_auto   = (DBUS.Remote.S2==2);
-    if (DBUS.Remote.S1!=2) {
-        if (DBUS.Remote.S2 != 3) {
-            shoot_cmd.mode = SHOOT_CMD_RUN;
-            if (shoot_cmd.trigger_single || shoot_cmd.trigger_auto)
-            {
-                shoot_cmd.mode = SHOOT_CMD_FIRE;
-            }
-        }
-        shoot_cmd.last_fn1 = DBUS.Remote.S2;
-    }
-
-    else {
-        shoot_cmd.mode = SHOOT_CMD_RUN;
-        if (vision_Recv.target_found==1 && vision_Recv.fire_command==1)
-        {
+    shoot_cmd.trigger_single = false;
+    if (DBUS.Remote.S1 == 1) {
+        shoot_cmd.mode = SHOOT_CMD_FIRE;
+    } else if (DBUS.Remote.S1 == 2) {
+        if (shoot_cmd.last_S1 != 2 && shoot_cmd.last_S1 != 0) {
             shoot_cmd.mode = SHOOT_CMD_FIRE;
+            shoot_cmd.trigger_single = true;
+        } else {
+            shoot_cmd.mode = SHOOT_CMD_RUN;
         }
+    } else {
+        shoot_cmd.mode = SHOOT_CMD_READY;
     }
-
+    chassis_cmd.mode = CHASSIS_CMD_FREE;
+    chassis_cmd.target_vw = active_vw;
 }
 /**
  * @brief 键鼠模式

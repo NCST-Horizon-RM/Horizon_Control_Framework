@@ -21,18 +21,18 @@ static Gimbal_Ctrl_Block_t gimbal_ctrl;
 uint8_t Gimbal_Control_Init(void)
 {
     // Pitch PID参数初始化
-    float PID_Pitch_P[3] = {0.5f,   0.0f,  0.0f};
-    PID_Init(&gimbal_ctrl.Pitch_P, 50.0f, 30.0f, PID_Pitch_P,
+    float PID_Pitch_P[3] = {5.0f,   0.0f,  0.0f};
+    PID_Init(&gimbal_ctrl.Pitch_P, 5000.0f, 30.0f, PID_Pitch_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Pitch_S[3] = {-5.0f,   -0.02f,   0.0f};
-    PID_Init(&gimbal_ctrl.Pitch_S, 30.0f, 5.0f, PID_Pitch_S,
+    float PID_Pitch_S[3] = {5.0f,   0.0f,   0.0f};
+    PID_Init(&gimbal_ctrl.Pitch_S, 30.0f, 50.0f, PID_Pitch_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //Yaw PID参数初始化
-    float PID_Yaw_P[3] = {0.4f,   0.0f,  0.0f};
-    PID_Init(&gimbal_ctrl.Yaw_P, 20.0f, 5.0f, PID_Yaw_P,
+    float PID_Yaw_P[3] = {5.0f,   0.0f,  0.0f};
+    PID_Init(&gimbal_ctrl.Yaw_P, 2000.0f, 50.0f, PID_Yaw_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Yaw_S[3] = {-6.2f,   -0.02f,   0.0f};
-    PID_Init(&gimbal_ctrl.Yaw_S, 30.0f, 3.0f, PID_Yaw_S,
+    float PID_Yaw_S[3] = {5.0f,   0.0f,   0.0f};
+    PID_Init(&gimbal_ctrl.Yaw_S, 30.0f, 30.0f, PID_Yaw_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //向系统下发底盘当前状态，准备中
     System_State_Report(ID_GIMBAL, STATUS_PREPARING);
@@ -42,17 +42,14 @@ uint8_t Gimbal_Control_Init(void)
 /**
 \ * @brief 云台控制任务
  */
-void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *g_imu,
-                         Gimbal_Control_Output_t *output)
+void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *g_imu)
 {
-    if (output == NULL) {
-        System_State_Report(ID_GIMBAL, STATUS_ERROR);
-        return;
-    }
-    *output = (Gimbal_Control_Output_t){0};
+    float yaw_current = 0.0f;
+    float pitch_current = 0.0f;
     // 空指针保护
     if (g_motor == NULL || g_imu == NULL) {
         System_State_Report(ID_GIMBAL, STATUS_ERROR);
+        DM_Motor_Send(&hfdcan3, 0x3FE, 0, 0, 0, 0);
         return;
     }
     // 状态汇报
@@ -68,13 +65,10 @@ void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *
     if (gimbal_cmd.mode == GIMBAL_CMD_SAFE || is_system_locked)
     {
         // 清空PID
-        for (int i = 0; i < 4; i++) {
-            PID_Clear(&gimbal_ctrl.Pitch_P);
-            PID_Clear(&gimbal_ctrl.Pitch_S);
-            PID_Clear(&gimbal_ctrl.Yaw_P );
-            PID_Clear(&gimbal_ctrl.Yaw_S );
-
-        }
+        PID_Clear(&gimbal_ctrl.Pitch_P);
+        PID_Clear(&gimbal_ctrl.Pitch_S);
+        PID_Clear(&gimbal_ctrl.Yaw_P);
+        PID_Clear(&gimbal_ctrl.Yaw_S);
     }
     else
     {
@@ -86,7 +80,11 @@ void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *
         PID_Calculate(&gimbal_ctrl.Pitch_S,g_imu->gyro[1],gimbal_ctrl.Pitch_P.Output - gimbal_cmd.target_pitch_rate);
     }
 
-    output->yaw_current = gimbal_ctrl.Yaw_S.Output;
-    output->pitch_current = gimbal_ctrl.Pitch_S.Output;
-
+    if (gimbal_cmd.mode != GIMBAL_CMD_SAFE && !is_system_locked)
+    {
+        yaw_current = gimbal_ctrl.Yaw_S.Output;
+        pitch_current = gimbal_ctrl.Pitch_S.Output;
+    }
+    // FDCAN3：Yaw 反馈 0x301 对应第 1 路，Pitch 反馈 0x302 对应第 2 路。
+    // DM_Motor_Send(&hfdcan3, 0x3FE, yaw_current, pitch_current, 0, 0);
 }
