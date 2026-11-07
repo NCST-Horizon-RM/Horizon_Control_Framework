@@ -55,7 +55,6 @@ typedef struct {
     float heat_now;
     float cool;
     uint8_t last_fn1;
-    uint8_t last_S1 ;
     uint8_t bullet_speed;    // 目标射速
 } Shoot_Cmd_t;
 

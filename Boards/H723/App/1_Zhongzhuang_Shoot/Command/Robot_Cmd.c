@@ -71,10 +71,6 @@ void Robot_Cmd_Update(void)
         Cmd_Update_Remote_Ctrl();
     }
 
-    // 档位边沿检测：放在所有分支之后，保证安全模式/键鼠模式也在跟踪 S1，
-    // 避免遥控恢复或切回遥控模式时把旧档位误判成"刚进入下档"而多打一发。
-    shoot_cmd.last_S1 = DBUS.Remote.S1;
-
     if (!vision_Recv.offline.is_online) {
         System_State_Report(ID_VISION,STATUS_LOST);
     }
@@ -134,19 +130,14 @@ static void Cmd_Update_Remote_Ctrl(void)
         gimbal_cmd.target_pitch -= gimbal_cmd.target_pitch_rate;
         gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
     }
-    //发射
+    // S1 下档启动摩擦轮，S2 下档在摩擦轮开启时允许连续拨弹。
     shoot_cmd.trigger_single = false;
-    if (DBUS.Remote.S1 == 1) {
-        shoot_cmd.mode = SHOOT_CMD_FIRE;
-    } else if (DBUS.Remote.S1 == 2) {
-        if (shoot_cmd.last_S1 != 2 && shoot_cmd.last_S1 != 0) {
-            shoot_cmd.mode = SHOOT_CMD_FIRE;
-            shoot_cmd.trigger_single = true;
-        } else {
-            shoot_cmd.mode = SHOOT_CMD_RUN;
-        }
-    } else {
+    if (DBUS.Remote.S1 != 2) {
         shoot_cmd.mode = SHOOT_CMD_READY;
+    } else if (DBUS.Remote.S2 == 2) {
+        shoot_cmd.mode = SHOOT_CMD_FIRE;
+    } else {
+        shoot_cmd.mode = SHOOT_CMD_RUN;
     }
     chassis_cmd.mode = CHASSIS_CMD_FREE;
     chassis_cmd.target_vw = active_vw;
@@ -156,7 +147,7 @@ static void Cmd_Update_Remote_Ctrl(void)
  */
 static void Cmd_Update_Mouse_Key(void)
 {
-
+    shoot_cmd.mode = SHOOT_CMD_READY;
 }
 /**
  * @brief 双板数据同步逻辑
