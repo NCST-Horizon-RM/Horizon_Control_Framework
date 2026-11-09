@@ -76,6 +76,7 @@ typedef struct {
 #define COOLDOWN_DURATION (2.0f * BASE_DT)       // 冷却时间
 
 uint8_t Shoot_Control_Init(void);
+const Shoot_Ctrl_Block_t *Shoot_Control_Get_State(void);
 void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt);
 bool Update_Shoot_Det_Dynamic(float speed1, float speed2, float dt, ShootDet_t *det);
 float Heat_Freq_Ctrl(float kp, float heat_max,float heat_now,float cool, bool is_shot, float dt, float max_freq, float remain_heat);

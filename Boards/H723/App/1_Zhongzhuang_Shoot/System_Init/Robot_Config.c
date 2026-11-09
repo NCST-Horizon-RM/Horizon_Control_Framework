@@ -27,6 +27,7 @@ DBUS_Typedef DBUS = {0};
 static uint8_t DBUS_RX_DATA[18]__attribute__((section(".RAM_D2")));
 Cap_t cap;
 Referee_Data_t Referee = {0};
+static uint8_t REFEREE_RX_BUF[2][REFEREE_RXFRAME_LENGTH]__attribute__((section(".RAM_D2")));
 C2G_t C2G = {0};
 static uint8_t VISION_RX_DATA[19];
 Vision_Recv_t vision_Recv;
@@ -37,6 +38,10 @@ OFFLINE_NODE(&DBUS.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
 UART_RX_NODE(&huart7, 921600,0,0, 21, VT13_RX_DATA, NULL, 21, &VT13, VT13_Resolved);
 OFFLINE_NODE(&VT13.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
+
+UART_RX_NODE(&huart1, 115200, 0, 0, 0, REFEREE_RX_BUF[0], REFEREE_RX_BUF[1],
+             REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
+OFFLINE_NODE(&Referee.offline, REFEREE_OFFLINE_TIME, GROUP_NONE);
 
 // UART_RX_NODE(&huart1, 115200,0,0, 19, VISION_RX_DATA, NULL, 19, &vision_Recv, Vision_UART_Rx_Callback);
 // OFFLINE_NODE(&vision_Recv.offline, DBUS_OFFLINE_TIME, GROUP_NONE);

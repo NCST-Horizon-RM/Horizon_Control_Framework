@@ -85,13 +85,14 @@ void Motor_Task(void *argument)
     }
 }
 
-// 自定义任务1 1000Hz
+// 自定义任务1 200Hz
 static uint32_t TASK1_DWT_Count = 0;
 static float TASK1_Period_S = 0.0f;
 void StartTask01(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xTimeIncrement = pdMS_TO_TICKS(1);//绝对延时1ms
+    const TickType_t xTimeIncrement = pdMS_TO_TICKS(5);//绝对延时5ms
+    const Shoot_Ctrl_Block_t *ctrl = Shoot_Control_Get_State();
 
     TASK1_DWT_Count = DWT->CYCCNT;
     for(;;)
@@ -99,7 +100,14 @@ void StartTask01(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
-        //在这里加代码
+        // 第 7 通道为实测弹速，第 8～11 通道为拨盘速度和位置。
+        VOFA_JustFloat(&huart10, 11,
+                       ctrl->First_Lfire_speed, (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now,
+                       ctrl->First_Rfire_speed, (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now,
+                       ctrl->First_Ufire_speed, (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now,
+                       Referee.shoot_data.initial_speed,
+                       ctrl->Bmotor_S.Ref, (float)shoot_motors.DM4310_Feed.Speed_now,
+                       ctrl->Bmotor_P.Ref, (float)shoot_motors.DM4310_Feed.Angle_Infinite);
     }
 }
 

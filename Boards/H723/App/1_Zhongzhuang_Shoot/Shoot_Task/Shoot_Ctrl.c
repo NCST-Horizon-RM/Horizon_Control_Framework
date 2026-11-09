@@ -14,6 +14,11 @@
 
 static Shoot_Ctrl_Block_t shoot_ctrl;
 
+const Shoot_Ctrl_Block_t *Shoot_Control_Get_State(void)
+{
+    return &shoot_ctrl;
+}
+
 // 提前返回时也明确停止本模块的电机，不依赖 Motor_Task 补发零电流。
 static void Shoot_Stop_Output(void)
 {
@@ -33,33 +38,33 @@ uint8_t Shoot_Control_Init(void)
     shoot_ctrl.slot_num = 6.0f;//拨盘一圈弹槽数量
     shoot_ctrl.use_smoothing = 0;//不开启平滑连发
     shoot_ctrl.dir_sign = 1;//拨盘旋向为反
-    shoot_ctrl.Feeder_Count.target_freq = 0.2;//目标弹频
+    shoot_ctrl.Feeder_Count.target_freq = 0.5;//目标弹频
 
-    shoot_ctrl.First_Lfire_speed  = -5800.0f; //一级左摩擦轮目标转速
-    shoot_ctrl.First_Rfire_speed  = 5800.0f;  //一级右摩擦轮目标转速
-    shoot_ctrl.First_Ufire_speed  = 5800.0f;  //一级上摩擦轮目标转速
+    shoot_ctrl.First_Lfire_speed  = -5400.0f; //一级左摩擦轮目标转速
+    shoot_ctrl.First_Rfire_speed  = 5400.0f;  //一级右摩擦轮目标转速
+    shoot_ctrl.First_Ufire_speed  = 5400.0f;  //一级上摩擦轮目标转速
     // shoot_ctrl.Second_Lfire_speed = -5800.0f; //二级左摩擦轮目标转速
     // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
     // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
 
     shoot_ctrl.Counts_Shoot=shoot_ctrl.motor_ratio * shoot_ctrl.feed_ratio * 8192.0f / shoot_ctrl.slot_num;//计算拨盘每一发需要的编码器值
     // 拨盘电机PID参数初始化
-    float PID_Bmotor_P[3] = {0.2f,   0.0f,  0.0f};
+    float PID_Bmotor_P[3] = {0.4f,   0.0f,  0.0f};
     PID_Init(&shoot_ctrl.Bmotor_P, 80.0f, 30.0f, PID_Bmotor_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     float PID_Bmotor_S[3] = {-0.6f,   0.0f,   0.0f};
-    PID_Init(&shoot_ctrl.Bmotor_S, 15.0f, 0.0f, PID_Bmotor_S,
+    PID_Init(&shoot_ctrl.Bmotor_S, 30.0f, 10.0f, PID_Bmotor_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //六个摩擦轮 PID参数初始化
-    float PID_First_Lfire_S[3] = {10.0f,   0.0f,  0.0f};
+    float PID_First_Lfire_S[3] = {20.25f,   0.0f,  0.0f};
     PID_Init(&shoot_ctrl.First_Lfire_S, 16000.0f, 1000.0f, PID_First_Lfire_S,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Rfire_S[3] = {10.0f,   0.0f,   0.0f};
+    float PID_First_Rfire_S[3] = {19.0,   0.0f,  0.0f};
     PID_Init(&shoot_ctrl.First_Rfire_S, 16000.0f, 1000.0f, PID_First_Rfire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Ufire_S[3] = {10.0f,   0.0f,   0.0f};
+    float PID_First_Ufire_S[3] = {20.25f,   0.0f,  0.0f};
     PID_Init(&shoot_ctrl.First_Ufire_S, 16000.0f, 1000.0f, PID_First_Ufire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
@@ -156,9 +161,9 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         return;
     }
     if (mode == SHOOT_CMD_RUN || mode == SHOOT_CMD_FIRE) {
-        shoot_ctrl.First_Lfire_speed  = -5800.0f; //一级左摩擦轮目标转速
-        shoot_ctrl.First_Rfire_speed  = -5800.0f;  //一级右摩擦轮目标转速
-        shoot_ctrl.First_Ufire_speed  = -5800.0f;  //一级上摩擦轮目标转速
+        shoot_ctrl.First_Lfire_speed  = -5200.0f; //一级左摩擦轮目标转速
+        shoot_ctrl.First_Rfire_speed  = -5200.0f;  //一级右摩擦轮目标转速
+        shoot_ctrl.First_Ufire_speed  = -5200.0f;  //一级上摩擦轮目标转速
         // shoot_ctrl.Second_Lfire_speed = 5800.0f; //二级左摩擦轮目标转速
         // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
         // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
