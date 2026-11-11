@@ -19,11 +19,9 @@ const Shoot_Ctrl_Block_t *Shoot_Control_Get_State(void)
     return &shoot_ctrl;
 }
 
-// 提前返回时也明确停止本模块的电机，不依赖 Motor_Task 补发零电流。
-static void Shoot_Stop_Output(void)
+static void Shoot_Stop_Friction_Wheels(void)
 {
     DJI_Motor_Send(&hfdcan1, 0x200, 0, 0, 0, 0);
-    DM_Motor_Send(&hfdcan2, 0x3FE, 0, 0, 0, 0);
 }
 
 /**
@@ -60,7 +58,7 @@ uint8_t Shoot_Control_Init(void)
     PID_Init(&shoot_ctrl.First_Lfire_S, 16000.0f, 1000.0f, PID_First_Lfire_S,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Rfire_S[3] = {19.0,   0.0f,  0.0f};
+    float PID_First_Rfire_S[3] = {20.25f,   0.0f,  0.0f};
     PID_Init(&shoot_ctrl.First_Rfire_S, 16000.0f, 1000.0f, PID_First_Rfire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
@@ -93,17 +91,17 @@ void Automatic_Shoot_Control(const Shoot_Motor_Group_t *g_motor)
 }
 
 /**
- * @brief 发射总控制任务
+ * @brief 发送摩擦轮电流并返回本周期拨盘电流
  */
-void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
+float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
     static uint32_t last_shot_time = 0;
     static bool is_init = false;
     static float smooth_ref = 0.0f;
     // 空指针保护
     if (g_motor == NULL ) {
         System_State_Report(ID_SHOOT, STATUS_ERROR);
-        Shoot_Stop_Output();
-        return;
+        Shoot_Stop_Friction_Wheels();
+        return 0.0f;
     }
     // 状态汇报
     if (!Is_Group_Online(SHOOT)) {
@@ -129,8 +127,8 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         shoot_ctrl.Bmotor_P.Ref = g_motor->DM4310_Feed.Angle_Infinite;
         smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
         is_init = false;
-        Shoot_Stop_Output();
-        return;
+        Shoot_Stop_Friction_Wheels();
+        return 0.0f;
     }
     // 发弹检测
     bool bullet_fired = Update_Shoot_Det_Dynamic(
@@ -153,12 +151,12 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         shoot_ctrl.Bmotor_P.Ref = smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
         shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign * (int32_t)ceilf(smooth_ref / (shoot_ctrl.Counts_Shoot) - 0.1f);
 
-        // READY 硬清零：清 PID 历史并发送零电流，停止摩擦轮和拨盘。
+        // READY 清除拨盘 PID 历史并将发射机构电流清零。
         PID_Clear(&shoot_ctrl.Bmotor_P);
         PID_Clear(&shoot_ctrl.Bmotor_S);
         is_init = false;
-        Shoot_Stop_Output();
-        return;
+        Shoot_Stop_Friction_Wheels();
+        return 0.0f;
     }
     if (mode == SHOOT_CMD_RUN || mode == SHOOT_CMD_FIRE) {
         shoot_ctrl.First_Lfire_speed  = -5200.0f; //一级左摩擦轮目标转速
@@ -246,8 +244,7 @@ void Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
 
     DJI_Motor_Send(&hfdcan1,0x200,shoot_ctrl.First_Lfire_S.Output,shoot_ctrl.First_Rfire_S.Output,shoot_ctrl.First_Ufire_S.Output,0);
     //DJI_Motor_Send(&hfdcan1,0x1FF,shoot_ctrl.Second_Lfire_S.Output,shoot_ctrl.Second_Rfire_S.Output,shoot_ctrl.Second_Ufire_S.Output,0);
-    // FDCAN2：拨盘反馈 0x301 对应第 1 路。
-    DM_Motor_Send(&hfdcan2, 0x3FE, feed_current, 0, 0, 0);
+    return feed_current;
 }
 /**
  * @brief  动态 dt 射击检测函数

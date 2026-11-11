@@ -79,9 +79,10 @@ void Motor_Task(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         motor_period_s = DWT_GetDeltaT(&motor_DWT_Count);
-        // 各控制模块分别向自己的 CAN 总线发送电流。
-        Shoot_Control_Task(&shoot_motors, motor_period_s);
-        Gimbal_Control_Task(&gimbal_motors, &IMU_Data);
+        const float feed_current = Shoot_Control_Task(&shoot_motors, motor_period_s);
+        const Gimbal_Current_t gimbal_current = Gimbal_Control_Task(&gimbal_motors, &IMU_Data);
+        // 一拖四控制帧的前三路对应反馈 ID 0x301、0x302、0x303。
+        DM_Motor_Send(&hfdcan2, 0x3FE, gimbal_current.pitch, gimbal_current.yaw, feed_current, 0.0f);
     }
 }
 
@@ -92,7 +93,7 @@ void StartTask01(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xTimeIncrement = pdMS_TO_TICKS(5);//绝对延时5ms
-    const Shoot_Ctrl_Block_t *ctrl = Shoot_Control_Get_State();
+    const Gimbal_Ctrl_Block_t *ctrl = Gimbal_Control_Get_State();
 
     TASK1_DWT_Count = DWT->CYCCNT;
     for(;;)
@@ -100,14 +101,12 @@ void StartTask01(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
-        // 第 7 通道为实测弹速，第 8～11 通道为拨盘速度和位置。
-        VOFA_JustFloat(&huart10, 11,
-                       ctrl->First_Lfire_speed, (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now,
-                       ctrl->First_Rfire_speed, (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now,
-                       ctrl->First_Ufire_speed, (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now,
-                       Referee.shoot_data.initial_speed,
-                       ctrl->Bmotor_S.Ref, (float)shoot_motors.DM4310_Feed.Speed_now,
-                       ctrl->Bmotor_P.Ref, (float)shoot_motors.DM4310_Feed.Angle_Infinite);
+        // Pitch 和 Yaw 各发送目标角度、实测角度、目标角速度、实测角速度。
+        VOFA_JustFloat(&huart10, 8,
+                       ctrl->Pitch_P.Ref, IMU_Data.pitch,
+                       ctrl->Pitch_S.Ref, IMU_Data.gyro[1],
+                       ctrl->Yaw_P.Ref, IMU_Data.yaw,
+                       ctrl->Yaw_S.Ref, IMU_Data.gyro[2]);
     }
 }
 

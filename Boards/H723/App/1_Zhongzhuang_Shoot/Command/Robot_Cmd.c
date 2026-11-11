@@ -23,13 +23,13 @@
 
 #define RC_ROCKER_XY_COEF      0.004f  // 摇杆控制平移的增益
 #define RC_ROCKER_VW_COEF      0.02f   // 摇杆控制自旋的增益
-#define RC_PITCH_COEF          0.001f
-#define RC_YAW_COEF            0.002f
+#define RC_PITCH_COEF          0.0003f
+#define RC_YAW_COEF            0.0005f
 
 #define KB_WASD_COEF           330.0f    // 键盘 WASD 速度增益
 #define KB_VW_COEF             660.0f
-#define MOUSE_PITCH_COEF       0.06f
-#define MOUSE_YAW_COEF         0.04f
+#define MOUSE_PITCH_COEF       0.12f
+#define MOUSE_YAW_COEF         0.08f
 #define KB_YAW_COEF            2.0f
 
 #define YAW_ZERO               5100
@@ -109,8 +109,25 @@ static void Cmd_Update_Remote_Ctrl(void)
     chassis_cmd.target_vx = (float)DBUS.Remote.CH1 * RC_ROCKER_XY_COEF;
     chassis_cmd.target_vy = -(float)DBUS.Remote.CH0 * RC_ROCKER_XY_COEF;
     float active_vw       = -(float)DBUS.Remote.Dial * RC_ROCKER_VW_COEF;
-    //云台
-    if (vision_Recv.target_found==1 && DBUS.Remote.S1!=1 && vision_Recv.offline.is_online) {
+    // 云台首次允许闭环时，用当前姿态初始化目标。
+    static bool startup_target_set = false;
+    if (!startup_target_set) {
+        const Global_Mode_e mode = sys_state.global_mode;
+        const bool can_start = imu_ctrl_flag.fusion_enabled &&
+                               sys_state.task_health.IMU == STATUS_RUN &&
+                               mode != GLOBAL_INIT_STAGE &&
+                               mode != GLOBAL_STANDBY &&
+                               mode != GLOBAL_SAFE_LOCK;
+
+        if (can_start) {
+            gimbal_cmd.target_yaw = IMU_Data.yaw;
+            gimbal_cmd.target_pitch = MATH_Limit_float(IMU_Data.pitch, PITCH_MIN, PITCH_MAX);
+            gimbal_cmd.target_yaw_rate = 0.0f;
+            gimbal_cmd.target_pitch_rate = 0.0f;
+            gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
+            startup_target_set = true;
+        }
+    } else if (vision_Recv.target_found==1 && DBUS.Remote.S1!=1 && vision_Recv.offline.is_online) {
         gimbal_cmd.mode = GIMBAL_CMD_AUTO_AIM;
         gimbal_cmd.target_yaw_rate = vision_Recv.yaw_plan * DEG2RAD;
         gimbal_cmd.target_yaw = -vision_Recv.yaw;
@@ -126,18 +143,19 @@ static void Cmd_Update_Remote_Ctrl(void)
         gimbal_cmd.target_yaw += gimbal_cmd.target_yaw_rate;
         gimbal_cmd.target_yaw = normalize_to_pi(gimbal_cmd.target_yaw * DEG2RAD) * RAD2DEG;
 
-        gimbal_cmd.target_pitch_rate = (float)DBUS.Remote.CH3*RC_PITCH_COEF;
+        gimbal_cmd.target_pitch_rate = -(float)DBUS.Remote.CH3*RC_PITCH_COEF;
         gimbal_cmd.target_pitch -= gimbal_cmd.target_pitch_rate;
         gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
     }
-    // S1 下档启动摩擦轮，S2 下档在摩擦轮开启时允许连续拨弹。
+    // S1 上档停机，中档转摩擦轮，下档转摩擦轮并连续拨弹。
+    const uint8_t s1 = DBUS.Remote.S1;
     shoot_cmd.trigger_single = false;
-    if (DBUS.Remote.S1 != 2) {
-        shoot_cmd.mode = SHOOT_CMD_READY;
-    } else if (DBUS.Remote.S2 == 2) {
+    if (s1 == 2) {
         shoot_cmd.mode = SHOOT_CMD_FIRE;
-    } else {
+    } else if (s1 == 3) {
         shoot_cmd.mode = SHOOT_CMD_RUN;
+    } else {
+        shoot_cmd.mode = SHOOT_CMD_READY;
     }
     chassis_cmd.mode = CHASSIS_CMD_FREE;
     chassis_cmd.target_vw = active_vw;
@@ -159,7 +177,8 @@ static void Cmd_DualBoard_Sync(void)
     int32_t int_vx = (int32_t)roundf(chassis_cmd.target_vx * 100.0f);
     int32_t int_vy = (int32_t)roundf(chassis_cmd.target_vy * 100.0f);
     int32_t int_vr = (int32_t)roundf(chassis_cmd.target_vw * 100.0f);
-    int32_t int_pitch = (int32_t)roundf(IMU_Data.pitch);
+    // 当前安装方向下，对外上报的云台 Pitch 取 IMU 的 Roll。
+    int32_t int_pitch = (int32_t)roundf(IMU_Data.roll);
 
     int_vx = MATH_Limit_int16(int_vx, -1024, 1023);
     int_vy = MATH_Limit_int16(int_vy, -1024, 1023);
@@ -191,7 +210,7 @@ static void Cmd_DualBoard_Sync(void)
 
     vision_Send.pitch = -IMU_Data.pitch;
     vision_Send.yaw = -IMU_Data.yaw;
-    vision_Send.pitch_omega = -IMU_Data.gyro[1]*RAD2DEG;
+    vision_Send.pitch_omega = -IMU_Data.gyro[1] * RAD2DEG;
     vision_Send.yaw_omega = -IMU_Data.gyro[2] * RAD2DEG;
     vision_Send.mode = 0;
     vision_Send.bullet_speed = 0;

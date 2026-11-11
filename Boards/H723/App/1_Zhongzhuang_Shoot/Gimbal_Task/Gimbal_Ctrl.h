@@ -15,7 +15,14 @@ typedef struct {
     PID_t Yaw_S;
     float real_yaw_target;
 } Gimbal_Ctrl_Block_t;
+
+typedef struct {
+    float pitch;
+    float yaw;
+} Gimbal_Current_t;
+
 uint8_t Gimbal_Control_Init(void);
-void Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *g_imu);
+Gimbal_Current_t Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const IMU_Data_t *g_imu);
+const Gimbal_Ctrl_Block_t *Gimbal_Control_Get_State(void);
 
 #endif //HORIZON_CONTROL_FRAMEWORK_GIMBAL_CTRL_H
