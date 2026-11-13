@@ -13,10 +13,9 @@
 #include "DBUS.h"
 #include "Aim_Vision.h"
 #include "DualBoard_Frame.h"
-#include "VT13.h"
 #include "Power_CAP.h"
 
-// USART10 用途：1 为视觉收发，0 为 VOFA 调试。
+// USART10 视觉收发开关，VOFA 调试使用 UART7。
 #define USART10_VISION_ENABLED 1
 
 typedef struct __attribute__((aligned(4))){
@@ -39,7 +38,6 @@ extern Shoot_Motor_Group_t   shoot_motors;
 
 extern Referee_Data_t Referee;
 extern DBUS_Typedef   DBUS;
-extern VT13_Typedef   VT13;
 extern Cap_t          cap;
 extern C2G_t C2G;
 extern Vision_Recv_t vision_Recv;

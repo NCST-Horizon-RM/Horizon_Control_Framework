@@ -47,7 +47,7 @@ uint8_t Shoot_Control_Init(void)
 
     shoot_ctrl.Counts_Shoot=shoot_ctrl.motor_ratio * shoot_ctrl.feed_ratio * 8192.0f / shoot_ctrl.slot_num;//计算拨盘每一发需要的编码器值
     // 拨盘电机PID参数初始化
-    float PID_Bmotor_P[3] = {0.4f,   0.0f,  0.0f};
+    float PID_Bmotor_P[3] = {0.4f,   0.0001f,  0.0f};
     PID_Init(&shoot_ctrl.Bmotor_P, 80.0f, 30.0f, PID_Bmotor_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     float PID_Bmotor_S[3] = {-0.6f,   0.0f,   0.0f};
