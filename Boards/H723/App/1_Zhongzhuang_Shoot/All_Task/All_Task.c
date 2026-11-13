@@ -93,7 +93,9 @@ void StartTask01(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xTimeIncrement = pdMS_TO_TICKS(5);//绝对延时5ms
+#if !USART10_VISION_ENABLED
     const Gimbal_Ctrl_Block_t *ctrl = Gimbal_Control_Get_State();
+#endif
 
     TASK1_DWT_Count = DWT->CYCCNT;
     for(;;)
@@ -101,12 +103,14 @@ void StartTask01(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
+#if !USART10_VISION_ENABLED
         // Pitch 和 Yaw 各发送目标角度、实测角度、目标角速度、实测角速度。
         VOFA_JustFloat(&huart10, 8,
                        ctrl->Pitch_P.Ref, IMU_Data.pitch,
-                       ctrl->Pitch_S.Ref, IMU_Data.gyro[1],
+                       ctrl->Pitch_S.Ref, -IMU_Data.gyro[1],
                        ctrl->Yaw_P.Ref, IMU_Data.yaw,
                        ctrl->Yaw_S.Ref, IMU_Data.gyro[2]);
+#endif
     }
 }
 

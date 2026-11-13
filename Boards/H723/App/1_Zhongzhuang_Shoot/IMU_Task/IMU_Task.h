@@ -46,7 +46,7 @@ typedef struct __attribute__((aligned(8)))
 
     float q[4];
 
-    float pitch;
+    float pitch;  // 枪口抬起为正，单位为度
     float roll;
     float yaw;
     float YawTotalAngle;

@@ -5,13 +5,19 @@
 #include "Gimbal_Ctrl.h"
 #include "All_define.h"
 #include "Comm_DualBoard.h"
+#include "Horizon_MATH.h"
 #include "System_State.h"
 #include "IMU_Task.h"
 #include "Robot_Config.h"
 #include "Robot_Cmd.h"
 #include "Vofa.h"
+#include <math.h>
+
+// Pitch 为 0° 时的重力补偿电流指令，抬头为正，按实机标定。
+#define PITCH_GRAVITY_FF_CURRENT 0.5f
 
 static Gimbal_Ctrl_Block_t gimbal_ctrl;
+static Feedforward_t pitch_gravity_ff;
 
 const Gimbal_Ctrl_Block_t *Gimbal_Control_Get_State(void)
 {
@@ -26,18 +32,21 @@ const Gimbal_Ctrl_Block_t *Gimbal_Control_Get_State(void)
 uint8_t Gimbal_Control_Init(void)
 {
     // Pitch PID参数初始化
-    float PID_Pitch_P[3] = {-0.55f,   -0.0f,  -0.0f};
-    PID_Init(&gimbal_ctrl.Pitch_P, 2000.0f, 30.0f, PID_Pitch_P,
+    float PID_Pitch_P[3] = {0.525f,   0.0f,  0.5f};
+    PID_Init(&gimbal_ctrl.Pitch_P, 200.0f, 30.0f, PID_Pitch_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Pitch_S[3] = {7.5f,   0.0f,   0.0f};
-    PID_Init(&gimbal_ctrl.Pitch_S, 1200.0f, 50.0f, PID_Pitch_S,
+    float PID_Pitch_S[3] = {7.5f,   0.0f,   0.25f};
+    PID_Init(&gimbal_ctrl.Pitch_S, 400.0f, 50.0f, PID_Pitch_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
+    float Pitch_Gravity_FF[3] = {PITCH_GRAVITY_FF_CURRENT, 0.0f, 0.0f};
+    Feedforward_Init(&pitch_gravity_ff, gimbal_ctrl.Pitch_S.MaxOut, Pitch_Gravity_FF,
+                     0.0f, 0, 0);
     //Yaw PID参数初始化
     float PID_Yaw_P[3] = {0.2f,   0.0f,  0.0f};
     PID_Init(&gimbal_ctrl.Yaw_P, 200.0f, 50.0f, PID_Yaw_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Yaw_S[3] = {18.0f,   0.0f,   0.0f};
-    PID_Init(&gimbal_ctrl.Yaw_S, 200.0f, 30.0f, PID_Yaw_S,
+    float PID_Yaw_S[3] = {25.0f,   0.0f,   0.0f};
+    PID_Init(&gimbal_ctrl.Yaw_S, 400.0f, 30.0f, PID_Yaw_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //向系统下发底盘当前状态，准备中
     System_State_Report(ID_GIMBAL, STATUS_PREPARING);
@@ -77,16 +86,21 @@ Gimbal_Current_t Gimbal_Control_Task(const Gimbal_Motor_Group_t *g_motor, const 
     {
         gimbal_ctrl.Yaw_P.Ref = g_imu->yaw + normalize_to_pi((gimbal_cmd.target_yaw - g_imu->yaw) * DEG2RAD) * RAD2DEG;
         PID_Calculate(&gimbal_ctrl.Yaw_P, g_imu->yaw, gimbal_ctrl.Yaw_P.Ref);
-        PID_Calculate(&gimbal_ctrl.Yaw_S,g_imu->gyro[1],gimbal_ctrl.Yaw_P.Output - gimbal_cmd.target_yaw_rate);
+        PID_Calculate(&gimbal_ctrl.Yaw_S,g_imu->gyro[2],gimbal_ctrl.Yaw_P.Output - gimbal_cmd.target_yaw_rate);
 
         PID_Calculate(&gimbal_ctrl.Pitch_P, g_imu->pitch, gimbal_cmd.target_pitch);
-        PID_Calculate(&gimbal_ctrl.Pitch_S, g_imu->gyro[2], gimbal_ctrl.Pitch_P.Output - gimbal_cmd.target_pitch_rate);
+        PID_Calculate(&gimbal_ctrl.Pitch_S, -g_imu->gyro[1], gimbal_ctrl.Pitch_P.Output - gimbal_cmd.target_pitch_rate);
     }
 
     if (gimbal_cmd.mode != GIMBAL_CMD_SAFE && !is_system_locked)
     {
         current.yaw = gimbal_ctrl.Yaw_S.Output;
-        current.pitch = gimbal_ctrl.Pitch_S.Output;
+        const float gravity_ref = cosf(g_imu->pitch * DEG2RAD);
+        const float gravity_current = Feedforward_Calculate(&pitch_gravity_ff, gravity_ref);
+        const float pitch_max_out = gimbal_ctrl.Pitch_S.MaxOut;
+        // 合成输出限幅后，将抬头为正的控制输出转换成电机电流方向。
+        current.pitch = -MATH_Limit_float(gimbal_ctrl.Pitch_S.Output + gravity_current,
+                                         -pitch_max_out, pitch_max_out);
     }
     return current;
 }

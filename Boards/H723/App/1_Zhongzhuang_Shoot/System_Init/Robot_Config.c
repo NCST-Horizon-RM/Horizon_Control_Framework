@@ -29,7 +29,9 @@ Cap_t cap;
 Referee_Data_t Referee = {0};
 static uint8_t REFEREE_RX_BUF[2][REFEREE_RXFRAME_LENGTH]__attribute__((section(".RAM_D2")));
 C2G_t C2G = {0};
-static uint8_t VISION_RX_DATA[19];
+#if USART10_VISION_ENABLED
+static uint8_t VISION_RX_DATA[2][VISION_RECV_LEN] __attribute__((section(".RAM_D2")));
+#endif
 Vision_Recv_t vision_Recv;
 /* ================= 链接器段自动注册 ================= */
 
@@ -43,8 +45,12 @@ UART_RX_NODE(&huart1, 115200, 0, 0, 0, REFEREE_RX_BUF[0], REFEREE_RX_BUF[1],
              REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
 OFFLINE_NODE(&Referee.offline, REFEREE_OFFLINE_TIME, GROUP_NONE);
 
-// UART_RX_NODE(&huart1, 115200,0,0, 19, VISION_RX_DATA, NULL, 19, &vision_Recv, Vision_UART_Rx_Callback);
-// OFFLINE_NODE(&vision_Recv.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
+#if USART10_VISION_ENABLED
+UART_RX_NODE(&huart10, 115200, 0, 0, VISION_RECV_LEN,
+             VISION_RX_DATA[0], VISION_RX_DATA[1], VISION_RECV_LEN,
+             &vision_Recv, Vision_UART_Rx_Callback);
+OFFLINE_NODE(&vision_Recv.offline, VISION_OFFLINE_TIME, GROUP_NONE);
+#endif
 
 CAN_RX_NODE(FDCAN3, 0x232, &C2G, DualBoard_CAN_Rx_Callback);
 

@@ -16,6 +16,8 @@
 #include "VT13.h"
 #include "Power_CAP.h"
 
+// USART10 用途：1 为视觉收发，0 为 VOFA 调试。
+#define USART10_VISION_ENABLED 1
 
 typedef struct __attribute__((aligned(4))){
     DM_MOTOR_DATA_Typedef DM4310_Pitch;
