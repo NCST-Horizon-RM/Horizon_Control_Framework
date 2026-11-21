@@ -92,8 +92,7 @@ static float TASK1_Period_S = 0.0f;
 void StartTask01(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xTimeIncrement = pdMS_TO_TICKS(5);//绝对延时5ms
-    const Gimbal_Ctrl_Block_t *ctrl = Gimbal_Control_Get_State();
+    const TickType_t xTimeIncrement = pdMS_TO_TICKS(5);//绝对延时5m
 
     TASK1_DWT_Count = DWT->CYCCNT;
     for(;;)
@@ -102,11 +101,7 @@ void StartTask01(void *argument)
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
         // Pitch 和 Yaw 各发送目标角度、实测角度、目标角速度、实测角速度。
-        VOFA_JustFloat(&huart7, 8,
-                       ctrl->Pitch_P.Ref, IMU_Data.pitch,
-                       ctrl->Pitch_S.Ref, -IMU_Data.gyro[1],
-                       ctrl->Yaw_P.Ref, IMU_Data.yaw,
-                       ctrl->Yaw_S.Ref, IMU_Data.gyro[2]);
+
     }
 }
 
@@ -117,13 +112,27 @@ void StartTask02(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xTimeIncrement = pdMS_TO_TICKS(1);//绝对延时1ms
+    const Shoot_Ctrl_Block_t *ctrl = Shoot_Control_Get_State();
     TASK2_DWT_Count = DWT->CYCCNT;
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK2_Period_S = DWT_GetDeltaT(&TASK2_DWT_Count);
-        //在这里加代码
+        // 避免两次读取之间收到新的测速报文，导致 CH3 和 CH14 错配。
+        taskENTER_CRITICAL();
+        const float measured_speed = Referee.shoot_data.initial_speed;
+        const uint16_t shoot_rx_seq = Referee.shoot_rx_seq;
+        taskEXIT_CRITICAL();
+
+        // CH0-CH7 为实测轮速、弹速和拨盘状态，CH8-CH13 为左、右、上轮的目标转速和电流指令。
+        VOFA_JustFloat(&huart7, 8,
+                       (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now,
+                       (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now,
+                       (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now,
+                       Referee.shoot_data.initial_speed,
+                       ctrl->Bmotor_P.Ref, (float)shoot_motors.DM4310_Feed.Angle_Infinite,
+                       ctrl->Bmotor_S.Ref, (float)shoot_motors.DM4310_Feed.Speed_now);
     }
 }
 

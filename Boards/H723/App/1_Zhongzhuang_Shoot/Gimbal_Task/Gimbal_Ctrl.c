@@ -14,7 +14,7 @@
 #include <math.h>
 
 // Pitch 为 0° 时的重力补偿电流指令，抬头为正，按实机标定。
-volatile float pitch_gravity_ff_current = 1.5f;
+volatile float pitch_gravity_ff_current = 1.25f;
 
 static Gimbal_Ctrl_Block_t gimbal_ctrl;
 static Feedforward_t pitch_gravity_ff;
@@ -32,20 +32,20 @@ const Gimbal_Ctrl_Block_t *Gimbal_Control_Get_State(void)
 uint8_t Gimbal_Control_Init(void)
 {
     // Pitch PID参数初始化
-    float PID_Pitch_P[3] = {0.685f,   0.00125f,  0.0f};
+    float PID_Pitch_P[3] = {0.42f,   0.001f,  0.15f};
     PID_Init(&gimbal_ctrl.Pitch_P, 200.0f, 40.0f, PID_Pitch_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Pitch_S[3] = {4.75f,   0.00125f,   0.0f};
+    float PID_Pitch_S[3] = {4.25f,   0.001f,   0.125f};
     PID_Init(&gimbal_ctrl.Pitch_S, 200.0f, 50.0f, PID_Pitch_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     float Pitch_Gravity_FF[3] = {pitch_gravity_ff_current, 0.0f, 0.0f};
     Feedforward_Init(&pitch_gravity_ff, gimbal_ctrl.Pitch_S.MaxOut, Pitch_Gravity_FF,
                      0.0f, 0, 0);
     //Yaw PID参数初始化
-    float PID_Yaw_P[3] = {0.55f,   0.00175f,  0.001f};
+    float PID_Yaw_P[3] = {0.55f,   0.00175f,  0.1f};
     PID_Init(&gimbal_ctrl.Yaw_P, 200.0f, 30.0f, PID_Yaw_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Yaw_S[3] = {16.5f,   0.0f,   0.0f};
+    float PID_Yaw_S[3] = {13.5f,   0.0f,   0.0f};
     PID_Init(&gimbal_ctrl.Yaw_S, 400.0f, 30.0f, PID_Yaw_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //向系统下发底盘当前状态，准备中

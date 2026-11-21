@@ -1,21 +1,30 @@
 #include "Referee.h"
 #include <stdbool.h>
 
-static void Referee_System_Info_Update(uint16_t cmd_id, uint8_t *data_ptr, Referee_Data_t *user_data);
+static void Referee_System_Info_Update(const uint8_t *frame, Referee_Data_t *user_data);
 
 void Referee_System_Frame_Update(uint8_t *Buff, void *device_ptr, uint16_t Size)
 {
     Referee_Data_t*Referee = (Referee_Data_t*)device_ptr;
     uint16_t i = 0;
     uint16_t data_length = 0;
-    uint16_t cmd_id = 0;
-    uint8_t *data_ptr;
 
     // 静态变量：用于保存上一次数据中的断包
     static uint8_t remain_buf[REFEREE_MAX_PACKET_SIZE];
     static uint16_t remain_len = 0; // 记录断包的实际长度
 
     if (Buff == NULL || Size == 0) return;
+
+    // DMA 可能在长度字段中间分段，先补齐前三字节。
+    if (remain_len > 0 && remain_len < 3) {
+        uint16_t take = 3U - remain_len;
+        if (take > Size) take = Size;
+        memcpy(&remain_buf[remain_len], Buff, take);
+        remain_len += take;
+        Buff += take;
+        Size -= take;
+        if (Size == 0) return;
+    }
 
     // 处理上一次遗留下来的断包
     if (remain_len > 0)
@@ -36,9 +45,7 @@ void Referee_System_Frame_Update(uint8_t *Buff, void *device_ptr, uint16_t Size)
                 if (Verify_CRC8_Check_Sum(remain_buf, FrameHeader_Length) == true &&
                     Verify_CRC16_Check_Sum(remain_buf, data_length) == true)
                 {
-                    cmd_id = (uint16_t)(remain_buf[FrameHeader_Length + 1] << 8 | remain_buf[FrameHeader_Length]);
-                    data_ptr = &remain_buf[FrameHeader_Length + CMDID_Length];
-                    Referee_System_Info_Update(cmd_id, data_ptr, Referee);
+                    Referee_System_Info_Update(remain_buf, Referee);
                 }
                 // 拼接包处理完毕，新缓冲区的指针需要向后跳过被借走的 need_len 字节
                 i = need_len;
@@ -88,10 +95,7 @@ void Referee_System_Frame_Update(uint8_t *Buff, void *device_ptr, uint16_t Size)
                 // 如果没越界，正常进行整帧 CRC16 校验
                 if (Verify_CRC16_Check_Sum(&Buff[i], data_length) == true)
                 {
-                    cmd_id = (uint16_t)(Buff[i + FrameHeader_Length + 1] << 8 | Buff[i + FrameHeader_Length]);
-                    data_ptr = &Buff[i + FrameHeader_Length + CMDID_Length];
-
-                    Referee_System_Info_Update(cmd_id, data_ptr, Referee);
+                    Referee_System_Info_Update(&Buff[i], Referee);
 
                     i += data_length; // 成功跳过整帧
                     continue;
@@ -102,8 +106,10 @@ void Referee_System_Frame_Update(uint8_t *Buff, void *device_ptr, uint16_t Size)
     }
 }
 
-static void Referee_System_Info_Update(uint16_t cmd_id, uint8_t *data_ptr, Referee_Data_t *user_data)
+static void Referee_System_Info_Update(const uint8_t *frame, Referee_Data_t *user_data)
 {
+    const uint16_t cmd_id = (uint16_t)(frame[FrameHeader_Length + 1] << 8 | frame[FrameHeader_Length]);
+    const uint8_t *data_ptr = &frame[FrameHeader_Length + CMDID_Length];
     user_data->offline.last_feed_tick = HAL_GetTick();
     switch (cmd_id)
     {
@@ -152,7 +158,9 @@ static void Referee_System_Info_Update(uint16_t cmd_id, uint8_t *data_ptr, Refer
             break;
 
         case time_shooting:
+            if ((uint16_t)(frame[2] << 8 | frame[1]) != sizeof(shoot_data_t)) break;
             memcpy(&user_data->shoot_data, data_ptr, sizeof(shoot_data_t));
+            user_data->shoot_rx_seq = user_data->shoot_rx_seq == UINT16_MAX ? 1U : user_data->shoot_rx_seq + 1U;
             break;
 
         case Allowable_ammo:

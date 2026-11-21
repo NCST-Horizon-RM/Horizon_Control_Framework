@@ -16,7 +16,7 @@
 #include "IMU_Task.h"
 #include <math.h>
 
-#define PITCH_MAX              20.0f
+#define PITCH_MAX              40.0f
 #define PITCH_MIN             -25.0f
 #define FRICTION_MAX_RPM       6500.0f
 #define FRICTION_RAMP_STEP     1.7f    //摩擦轮缓启动时长

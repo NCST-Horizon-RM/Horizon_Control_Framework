@@ -49,6 +49,10 @@ typedef struct {
     float Second_Ufire_speed;
     int8_t dir_sign ;
 
+    int16_t First_Lfire_current_cmd;
+    int16_t First_Rfire_current_cmd;
+    int16_t First_Ufire_current_cmd;
+
     PID_t Bmotor_P;
     PID_t Bmotor_S;
     PID_t First_Lfire_S;

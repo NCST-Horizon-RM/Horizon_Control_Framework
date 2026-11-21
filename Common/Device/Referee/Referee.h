@@ -450,6 +450,7 @@ typedef struct
     map_command_t map_command;                           /* 内部包含：0x0303 选手端小地图交互数据段 */
     event_data_t event_data;                             /* 内部包含：0x0101 场地事件数据段 */
     custom_info_t custom_info;                           /* 内部包含：0x0308 选手端小地图接收机器人数据段 */
+    uint16_t shoot_rx_seq;                               /* 本地有效测速报文序号，0 表示尚未收到 */
 } Referee_Data_t;
 
 typedef union
