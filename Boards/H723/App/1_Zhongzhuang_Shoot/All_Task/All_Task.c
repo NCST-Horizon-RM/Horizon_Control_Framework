@@ -100,8 +100,6 @@ void StartTask01(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
-        // Pitch 和 Yaw 各发送目标角度、实测角度、目标角速度、实测角速度。
-
     }
 }
 
@@ -112,27 +110,39 @@ void StartTask02(void *argument)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xTimeIncrement = pdMS_TO_TICKS(1);//绝对延时1ms
-    const Shoot_Ctrl_Block_t *ctrl = Shoot_Control_Get_State();
+    const Gimbal_Ctrl_Block_t *ctrl = Gimbal_Control_Get_State();
     TASK2_DWT_Count = DWT->CYCCNT;
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK2_Period_S = DWT_GetDeltaT(&TASK2_DWT_Count);
-        // 避免两次读取之间收到新的测速报文，导致 CH3 和 CH14 错配。
+        // 快照控制目标、IMU 反馈、弹速与轮速，避免组帧期间数据交错。
         taskENTER_CRITICAL();
-        const float measured_speed = Referee.shoot_data.initial_speed;
-        const uint16_t shoot_rx_seq = Referee.shoot_rx_seq;
+        const float pitch_position_ref = ctrl->Pitch_P.Ref;
+        const float pitch_position = IMU_Data.pitch;
+        const float pitch_speed_ref = ctrl->Pitch_S.Ref;
+        const float pitch_speed = -IMU_Data.gyro[1];
+        const float yaw_position_ref = ctrl->Yaw_P.Ref;
+        const float yaw_position = IMU_Data.yaw;
+        const float yaw_speed_ref = ctrl->Yaw_S.Ref;
+        const float yaw_speed = IMU_Data.gyro[2];
+        const float bullet_speed = Referee.shoot_data.initial_speed;
+        const float left_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now;
+        const float right_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now;
+        const float upper_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now;
         taskEXIT_CRITICAL();
 
-        // CH0-CH7 为实测轮速、弹速和拨盘状态，CH8-CH13 为左、右、上轮的目标转速和电流指令。
-        VOFA_JustFloat(&huart7, 8,
-                       (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now,
-                       (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now,
-                       (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now,
-                       Referee.shoot_data.initial_speed,
-                       ctrl->Bmotor_P.Ref, (float)shoot_motors.DM4310_Feed.Angle_Infinite,
-                       ctrl->Bmotor_S.Ref, (float)shoot_motors.DM4310_Feed.Speed_now);
+        // CH0~3: Pitch 目标角度、实际角度、目标角速度、实际角速度。
+        // CH4~7: Yaw   目标角度、实际角度、目标角速度、实际角速度。
+        // CH8: 裁判系统反馈的弹丸初速度，单位为 m/s。
+        // CH9~11: 左、右、上摩擦轮实际转速，单位为 rpm，保留旋转方向符号。
+        // 角度单位为度，角速度单位为 rad/s；符号与云台控制器反馈一致。
+        VOFA_JustFloat(&huart7, 12,
+                       pitch_position_ref, pitch_position, pitch_speed_ref, pitch_speed,
+                       yaw_position_ref, yaw_position, yaw_speed_ref, yaw_speed,
+                       bullet_speed,
+                       left_friction_rpm, right_friction_rpm, upper_friction_rpm);
     }
 }
 

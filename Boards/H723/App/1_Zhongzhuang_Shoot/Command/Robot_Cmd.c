@@ -40,7 +40,7 @@
 Chassis_Cmd_t chassis_cmd = {0};
 Gimbal_Cmd_t gimbal_cmd = {0};
 Shoot_Cmd_t shoot_cmd = {0};
-volatile float vision_yaw_ff_gain = 0.125f;
+volatile float vision_yaw_ff_gain = 0.0f;//0.125
 
 //双板通讯
 G2C_t g2c;
@@ -236,7 +236,7 @@ static void Cmd_DualBoard_Sync(void)
         vision_Send.pitch_omega = -IMU_Data.gyro[1] * RAD2DEG;
         vision_Send.yaw_omega = -IMU_Data.gyro[2] * RAD2DEG;
         vision_Send.mode = 0;
-        vision_Send.bullet_speed = 0;
+        vision_Send.bullet_speed = (uint8_t)(Referee.shoot_data.initial_speed * 10.0f); // 实测弹速乘以 10，单位 0.1 m/s
 
         Vision_Encode(&vision_Send, vision_buf);
         HAL_UART_Transmit_DMA(&huart10, vision_buf, VISION_SEND_LEN);

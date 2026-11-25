@@ -15,12 +15,6 @@
 // 弹槽对齐基准，单位为电机编码器计数，填入实测对齐位置。
 #define FEED_ZERO_OFFSET_COUNTS 682.665f
 
-// 一级摩擦轮空转标定点，前馈值使用 CAN 电流指令原始单位。
-static const float friction_feedforward_rpm = -5600.0f;
-static const float left_steady_current = -27.0f;
-static const float right_steady_current = -22.0f;
-static const float upper_steady_current = -21.0f;
-
 static Shoot_Ctrl_Block_t shoot_ctrl;
 
 const Shoot_Ctrl_Block_t *Shoot_Control_Get_State(void)
@@ -28,10 +22,9 @@ const Shoot_Ctrl_Block_t *Shoot_Control_Get_State(void)
     return &shoot_ctrl;
 }
 
-static int16_t Shoot_Calc_Friction_Current(const PID_t *speed_pid, float steady_current)
+static int16_t Shoot_Calc_Friction_Current(const PID_t *speed_pid)
 {
-    const float feedforward = speed_pid->Ref == friction_feedforward_rpm ? steady_current : 0.0f;
-    return (int16_t)MATH_Limit_float(speed_pid->Output + feedforward, -speed_pid->MaxOut, speed_pid->MaxOut);
+    return (int16_t)MATH_Limit_float(speed_pid->Output, -speed_pid->MaxOut, speed_pid->MaxOut);
 }
 
 static void Shoot_Send_Friction_Current(int16_t left, int16_t right, int16_t upper)
@@ -56,9 +49,9 @@ uint8_t Shoot_Control_Init(void)
     shoot_ctrl.dir_sign = 1;//拨盘旋向为反
     shoot_ctrl.Feeder_Count.target_freq = 0.3;//目标弹频
 
-    shoot_ctrl.First_Lfire_speed  = -5400.0f; //一级左摩擦轮目标转速
-    shoot_ctrl.First_Rfire_speed  = 5400.0f;  //一级右摩擦轮目标转速
-    shoot_ctrl.First_Ufire_speed  = 5400.0f;  //一级上摩擦轮目标转速
+    shoot_ctrl.First_Lfire_speed  = -5200.0f; //一级左摩擦轮目标转速
+    shoot_ctrl.First_Rfire_speed  = 5200.0f;  //一级右摩擦轮目标转速
+    shoot_ctrl.First_Ufire_speed  = 5200.0f;  //一级上摩擦轮目标转速
     // shoot_ctrl.Second_Lfire_speed = -5800.0f; //二级左摩擦轮目标转速
     // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
     // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
@@ -72,15 +65,15 @@ uint8_t Shoot_Control_Init(void)
     PID_Init(&shoot_ctrl.Bmotor_S, 30.0f, 10.0f, PID_Bmotor_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //六个摩擦轮 PID参数初始化
-    float PID_First_Lfire_S[3] = {18.75f,   0.0f,  0.0f};
+    float PID_First_Lfire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Lfire_S, 20000.0f, 1000.0f, PID_First_Lfire_S,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Rfire_S[3] = {18.75f,   0.0f,  0.0f};
+    float PID_First_Rfire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Rfire_S, 20000.0f, 1000.0f, PID_First_Rfire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Ufire_S[3] = {18.75f,   0.0f,  0.0f};
+    float PID_First_Ufire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Ufire_S, 20000.0f, 1000.0f, PID_First_Ufire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
@@ -179,9 +172,9 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         return 0.0f;
     }
     if (mode == SHOOT_CMD_RUN || mode == SHOOT_CMD_FIRE) {
-        shoot_ctrl.First_Lfire_speed  = -5600.0f; //一级左摩擦轮目标转速
-        shoot_ctrl.First_Rfire_speed  = -5600.0f;  //一级右摩擦轮目标转速
-        shoot_ctrl.First_Ufire_speed  = -5600.0f;  //一级上摩擦轮目标转速
+        shoot_ctrl.First_Lfire_speed  = -5000.0f; //一级左摩擦轮目标转速
+        shoot_ctrl.First_Rfire_speed  = -5000.0f;  //一级右摩擦轮目标转速
+        shoot_ctrl.First_Ufire_speed  = -5000.0f;  //一级上摩擦轮目标转速//5400 15.4  5000 14.9  4800 14.3
         // shoot_ctrl.Second_Lfire_speed = 5800.0f; //二级左摩擦轮目标转速
         // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
         // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
@@ -271,9 +264,9 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
     // PID_Calculate(&shoot_ctrl.Second_Ufire_S, g_motor->DJI_3508_Second_Shoot_U.Speed_now, shoot_ctrl.Second_Ufire_S.Ref);
 
     Shoot_Send_Friction_Current(
-        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Lfire_S, left_steady_current),
-        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Rfire_S, right_steady_current),
-        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Ufire_S, upper_steady_current));
+        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Lfire_S),
+        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Rfire_S),
+        Shoot_Calc_Friction_Current(&shoot_ctrl.First_Ufire_S));
     //DJI_Motor_Send(&hfdcan1,0x1FF,shoot_ctrl.Second_Lfire_S.Output,shoot_ctrl.Second_Rfire_S.Output,shoot_ctrl.Second_Ufire_S.Output,0);
     return feed_current;
 }
