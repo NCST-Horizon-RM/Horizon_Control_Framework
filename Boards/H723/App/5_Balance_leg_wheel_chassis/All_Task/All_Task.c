@@ -49,6 +49,7 @@ static void IMU_Interrupt_Handler(void) {
 }
 static uint32_t INS_DWT_Count = 0;
 static float imu_period_s = 0.0f;
+DWT_Profiler_t IMU_Profiler = {0};
 void IMU_Task(void *argument) {
     (void)argument;
     xIMUTaskHandle = xTaskGetCurrentTaskHandle();
@@ -58,11 +59,12 @@ void IMU_Task(void *argument) {
     for(;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         imu_period_s = DWT_GetDeltaT(&INS_DWT_Count);
+        DWT_Profile_Start(&IMU_Profiler);
         IMU_Update_Task(&IMU_Data, imu_period_s);
+        DWT_Profile_Stop(&IMU_Profiler);
     }
 }
 //运动控制任务 1000Hz
-static IMU_Data_t imu ={0};
 static uint32_t motor_DWT_Count = 0;
 static float motor_period_s = 0.0f;
 void Motor_Task(void *argument)
