@@ -8,14 +8,12 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 #include "All_define.h"
 
 typedef float vqf_real_t;
 typedef double vqf_double_t;
 
-/**
- * @brief VQF滤波器结构体
- */
 struct VQF_FILTER_t {
     /* ================= 参数 (Params) ================= */
     vqf_real_t tauAcc;
@@ -67,10 +65,10 @@ struct VQF_FILTER_t {
 
     /* ================= 输出 (Outputs) ================= */
     float q[4];
-    float pitch, roll, yaw;     // 俯仰/横滚/偏航角
+    float pitch, roll, yaw;
     float yaw_laps;
-    float last_yaw, YawTotalAngle; // 累积偏航角
-    float rMat[3][3];           // 旋转矩阵
+    float last_yaw, YawTotalAngle;
+    float rMat[3][3];
 };
 
 extern struct VQF_FILTER_t vqf_filter;
@@ -79,4 +77,4 @@ void vqf_init(struct VQF_FILTER_t *f, float dt);
 void vqf_update(struct VQF_FILTER_t *f, float gx, float gy, float gz, float ax, float ay, float az);
 void vqf_output(struct VQF_FILTER_t *f);
 
-#endif //HORIZON_VQF_FILTER_H
+#endif // HORIZON_VQF_FILTER_H
