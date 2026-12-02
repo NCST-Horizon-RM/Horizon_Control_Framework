@@ -3,7 +3,7 @@
  * @brief      VQF姿态滤波算法
  * @note
  */
-#include "VQF_filter.h"
+#include "vqf_filter.h"
 #include <float.h>
 #include <math.h>
 #include <string.h>
