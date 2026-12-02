@@ -14,7 +14,6 @@
 #include "System_State.h"
 #include "WS2812.h"
 #include "System_Indicator.h"
-#include "UI_Task.h"
 #include "Vofa.h"
 #include "VT13.h"
 
@@ -49,7 +48,6 @@ static void IMU_Interrupt_Handler(void) {
 }
 static uint32_t INS_DWT_Count = 0;
 static float imu_period_s = 0.0f;
-DWT_Profiler_t IMU_Profiler = {0};
 void IMU_Task(void *argument) {
     (void)argument;
     xIMUTaskHandle = xTaskGetCurrentTaskHandle();
@@ -59,27 +57,25 @@ void IMU_Task(void *argument) {
     for(;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         imu_period_s = DWT_GetDeltaT(&INS_DWT_Count);
-        DWT_Profile_Start(&IMU_Profiler);
         IMU_Update_Task(&IMU_Data, imu_period_s);
-        DWT_Profile_Stop(&IMU_Profiler);
     }
 }
 //运动控制任务 1000Hz
+static IMU_Data_t imu ={0};
 static uint32_t motor_DWT_Count = 0;
 static float motor_period_s = 0.0f;
 void Motor_Task(void *argument)
 {
     (void)argument;
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xTimeIncrement = pdMS_TO_TICKS(1);//绝对延时1ms
+    const TickType_t xTimeIncrement = pdMS_TO_TICKS(2);//绝对延时1ms
     motor_DWT_Count = DWT->CYCCNT;
-    App_UI_Init();
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         motor_period_s = DWT_GetDeltaT(&motor_DWT_Count);
-        App_UI_Task(HAL_GetTick());
+
     }
 }
 
