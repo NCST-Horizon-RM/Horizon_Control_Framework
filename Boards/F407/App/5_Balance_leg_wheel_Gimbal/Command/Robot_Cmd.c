@@ -23,8 +23,8 @@
 
 #define KB_WASD_COEF           330.0f    // 键盘 WASD 速度增益
 #define KB_VW_COEF             660.0f
-#define MOUSE_PITCH_COEF       0.06f
-#define MOUSE_YAW_COEF         0.04f
+#define MOUSE_PITCH_COEF       0.02f
+#define MOUSE_YAW_COEF         0.02f
 #define KB_YAW_COEF            2.0f
 
 #define YAW_ZERO               5100
@@ -157,7 +157,14 @@ static void Cmd_Update_Remote_Ctrl(void)
  */
 static void Cmd_Update_Mouse_Key(void)
 {
+    gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
+    gimbal_cmd.target_yaw_rate = -(float)VT13.Mouse.X_Flt*MOUSE_PITCH_COEF;
+    gimbal_cmd.target_yaw += gimbal_cmd.target_yaw_rate;
+    gimbal_cmd.target_yaw = normalize_to_pi(gimbal_cmd.target_yaw * DEG2RAD) * RAD2DEG;
 
+    gimbal_cmd.target_pitch_rate = (float)VT13.Mouse.Y_Flt * MOUSE_PITCH_COEF;
+    gimbal_cmd.target_pitch -= gimbal_cmd.target_pitch_rate;
+    gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, -31.0f, 13.0f);
 }
 
 /**
@@ -168,14 +175,13 @@ static void Cmd_DualBoard_Sync(void)
 {
     g2c.CH0 = DBUS.Remote.CH0;
     g2c.CH1 = DBUS.Remote.CH1;
-    g2c.CH2 = DBUS.Remote.CH2;
     g2c.CH3 = DBUS.Remote.CH3;
     g2c.Dial = DBUS.Remote.Dial;
 
-
     g2c.remoteOnLine  = DBUS.offline.is_online;
-    g2c.S1            = DBUS.Remote.S1;
     g2c.S2            = DBUS.Remote.S2;
+
+    g2c.yaw_rads      = (int16_t)(IMU_Data.gyro[2] * 100.0f);
 
     uint8_t buf[8];
     G2C_pack(&g2c, buf);
