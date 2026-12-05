@@ -21,6 +21,18 @@ void CAN_Config(hcan_t *hcan, FDCAN_Work_Mode_e mode, uint32_t fifo)
     hcan->Init.FrameFormat = (mode == FD_5M) ? FDCAN_FRAME_FD_BRS : FDCAN_FRAME_CLASSIC;
     if (HAL_FDCAN_Init(hcan) != HAL_OK) Error_Handler();
 
+    /* FD+BRS 模式下，在启动前配置发送延迟补偿。 */
+    if (mode == FD_5M)
+    {
+        const uint32_t tdco = hcan->Init.DataPrescaler * hcan->Init.DataTimeSeg1;
+        if (tdco > 0x7FU ||
+            HAL_FDCAN_ConfigTxDelayCompensation(hcan, tdco, 0U) != HAL_OK ||
+            HAL_FDCAN_EnableTxDelayCompensation(hcan) != HAL_OK)
+        {
+            Error_Handler();
+        }
+    }
+
     FDCAN_FilterTypeDef sFilterConfig = {0};
     // 过滤器配置：仅使用标准帧过滤器，接收所有ID
     sFilterConfig.IdType = FDCAN_STANDARD_ID; // 仅配置标准帧过滤器
