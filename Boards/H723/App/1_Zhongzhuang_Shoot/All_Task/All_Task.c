@@ -80,9 +80,10 @@ void Motor_Task(void *argument)
 
         motor_period_s = DWT_GetDeltaT(&motor_DWT_Count);
         const float feed_current = Shoot_Control_Task(&shoot_motors, motor_period_s);
-        const Gimbal_Current_t gimbal_current = Gimbal_Control_Task(&gimbal_motors, &IMU_Data);
+        const Gimbal_Current_t gimbal_current = Gimbal_Control_Task(&gimbal_motors, &IMU_Data,
+                                                                  motor_period_s);
         // 一拖四控制帧的前三路对应反馈 ID 0x301、0x302、0x303。
-        DM_Motor_Send(&hfdcan2, 0x3FE, gimbal_current.pitch, gimbal_current.yaw, feed_current, 0.0f);
+        DM_Motor_Send(&hfdcan2, 0x3FE, gimbal_current.yaw, gimbal_current.pitch, feed_current, 0.0f);
     }
 }
 
@@ -122,11 +123,13 @@ void StartTask02(void *argument)
         const float pitch_position_ref = ctrl->Pitch_P.Ref;
         const float pitch_position = IMU_Data.pitch;
         const float pitch_speed_ref = ctrl->Pitch_S.Ref;
-        const float pitch_speed = -IMU_Data.gyro[1];
+        const float pitch_speed = IMU_Data.gyro[1];
         const float yaw_position_ref = ctrl->Yaw_P.Ref;
         const float yaw_position = IMU_Data.yaw;
         const float yaw_speed_ref = ctrl->Yaw_S.Ref;
         const float yaw_speed = IMU_Data.gyro[2];
+        const float yaw_speed_filtered = ctrl->Yaw_Speed_Filter.Output;
+        const float yaw_current_cmd = ctrl->Yaw_S.Output;
         const float bullet_speed = Referee.shoot_data.initial_speed;
         const float left_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now;
         const float right_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now;
@@ -137,12 +140,15 @@ void StartTask02(void *argument)
         // CH4~7: Yaw   目标角度、实际角度、目标角速度、实际角速度。
         // CH8: 裁判系统反馈的弹丸初速度，单位为 m/s。
         // CH9~11: 左、右、上摩擦轮实际转速，单位为 rpm，保留旋转方向符号。
-        // 角度单位为度，角速度单位为 rad/s；符号与云台控制器反馈一致。
-        VOFA_JustFloat(&huart7, 12,
+        // CH12: Yaw 滤波后角速度，速度环实际使用的反馈，单位为 rad/s。
+        // CH13: Yaw 速度环输出，取整前的电流指令。
+        // 角度单位为度，角速度单位为 rad/s；CH7 保留滤波前反馈用于对照。
+        VOFA_JustFloat(&huart7, 14,
                        pitch_position_ref, pitch_position, pitch_speed_ref, pitch_speed,
                        yaw_position_ref, yaw_position, yaw_speed_ref, yaw_speed,
                        bullet_speed,
-                       left_friction_rpm, right_friction_rpm, upper_friction_rpm);
+                       left_friction_rpm, right_friction_rpm, upper_friction_rpm,
+                       yaw_speed_filtered, yaw_current_cmd);
     }
 }
 

@@ -424,6 +424,7 @@ void IMU_Fusion_Init(IMU_Fusion_Algo_e algo, float dt)
  */
 void IMU_Fusion_Update(IMU_Data_t *IMU, float dt)
 {
+    // Pitch 与解算器及 gyro[1] 同向，枪口抬起为正。
     switch (current_fusion_algo)
     {
         case VQF:
@@ -436,7 +437,7 @@ void IMU_Fusion_Update(IMU_Data_t *IMU, float dt)
             IMU->q[1] = vqf_filter.q[1];
             IMU->q[2] = vqf_filter.q[2];
             IMU->q[3] = vqf_filter.q[3];
-            IMU->pitch = -vqf_filter.pitch;
+            IMU->pitch = vqf_filter.pitch;
             IMU->roll  = vqf_filter.roll;
             IMU->yaw   = vqf_filter.yaw;
             IMU->YawTotalAngle = vqf_filter.YawTotalAngle;
@@ -452,7 +453,7 @@ void IMU_Fusion_Update(IMU_Data_t *IMU, float dt)
             IMU->q[1] = mahony_filter.q[1];
             IMU->q[2] = mahony_filter.q[2];
             IMU->q[3] = mahony_filter.q[3];
-            IMU->pitch = -mahony_filter.pitch;
+            IMU->pitch = mahony_filter.pitch;
             IMU->roll  = mahony_filter.roll;
             IMU->yaw   = mahony_filter.yaw;
             IMU->YawTotalAngle = mahony_filter.YawTotalAngle;
@@ -466,7 +467,7 @@ void IMU_Fusion_Update(IMU_Data_t *IMU, float dt)
             IMU->q[1] = QEKF_INS.q[1];
             IMU->q[2] = QEKF_INS.q[2];
             IMU->q[3] = QEKF_INS.q[3];
-            IMU->pitch = -QEKF_INS.Pitch;
+            IMU->pitch = QEKF_INS.Pitch;
             IMU->roll  = QEKF_INS.Roll;
             IMU->yaw   = QEKF_INS.Yaw;
             IMU->YawTotalAngle = QEKF_INS.YawTotalAngle;

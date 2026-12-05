@@ -66,10 +66,10 @@ OFFLINE_NODE(&shoot_motors.DJI_3508_First_Shoot_U.offline, MOTOR_OFFLINE_TIME, S
 // CAN_RX_NODE(FDCAN1, 0x207, &shoot_motors.DJI_3508_Second_Shoot_U, DJI_Motor_Resolve);
 // OFFLINE_NODE(&shoot_motors.DJI_3508_Second_Shoot_U.offline, MOTOR_OFFLINE_TIME, SHOOT);
 
-CAN_RX_NODE(FDCAN2, 0x301, &gimbal_motors.DM4310_Pitch, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN2, 0x302, &gimbal_motors.DM4310_Pitch, DM_1to4_Resolve);
 OFFLINE_NODE(&gimbal_motors.DM4310_Pitch.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
-CAN_RX_NODE(FDCAN2, 0x302, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);
+CAN_RX_NODE(FDCAN2, 0x301, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);
 OFFLINE_NODE(&gimbal_motors.DM4310_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
 CAN_RX_NODE(FDCAN2, 0x303, &shoot_motors.DM4310_Feed, DM_1to4_Resolve);

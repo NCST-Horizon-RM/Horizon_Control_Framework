@@ -233,10 +233,10 @@ static void Cmd_DualBoard_Sync(void)
     if (huart10.gState == HAL_UART_STATE_READY) {
         vision_Send.pitch = IMU_Data.pitch;
         vision_Send.yaw = -IMU_Data.yaw;
-        vision_Send.pitch_omega = -IMU_Data.gyro[1] * RAD2DEG;
+        vision_Send.pitch_omega = IMU_Data.gyro[1] * RAD2DEG;
         vision_Send.yaw_omega = -IMU_Data.gyro[2] * RAD2DEG;
         vision_Send.mode = 0;
-        vision_Send.bullet_speed = (uint8_t)(Referee.shoot_data.initial_speed * 10.0f); // 实测弹速乘以 10，单位 0.1 m/s
+        vision_Send.bullet_speed = (uint8_t)(Referee.shoot_data.initial_speed * 100.0f); // 实测弹速乘以 10，单位 0.1 m/s
 
         Vision_Encode(&vision_Send, vision_buf);
         HAL_UART_Transmit_DMA(&huart10, vision_buf, VISION_SEND_LEN);

@@ -16,6 +16,7 @@
 #include "System_Indicator.h"
 #include "Vofa.h"
 #include "VT13.h"
+#include "Longmenjia_Ctrl.h"
 
 //指令中心任务 200Hz
 static uint32_t CMD_DWT_Count = 0;
@@ -99,20 +100,27 @@ void StartTask01(void *argument)
     }
 }
 
-// 自定义任务2 1000Hz
+// 龙门架控制任务 1000Hz，沿用现有任务，不在中断内积分/计算 PID
 static uint32_t TASK2_DWT_Count = 0;
 static float TASK2_Period_S = 0.0f;
 void StartTask02(void *argument)
 {
+    (void)argument;
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xTimeIncrement = pdMS_TO_TICKS(1);//绝对延时1ms
+    const TickType_t xTimeIncrement = pdMS_TO_TICKS(GANTRY_CONTROL_PERIOD_MS);
     TASK2_DWT_Count = DWT->CYCCNT;
+    Gantry_Control_Init();
     for(;;)
     {
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK2_Period_S = DWT_GetDeltaT(&TASK2_DWT_Count);
-        //在这里加代码
+        const Gantry_Current_t current = Gantry_Control_Task(&gantry_motors);
+        // CAN2 的 ID1/2/3 为 X1/X2/Y，CAN3 的 ID5/6 为 Z1/Z2。
+        DJI_Motor_Send(&hfdcan2, 0x200,
+                       current.x[0], current.x[1], current.y, 0);
+        DJI_Motor_Send(&hfdcan3, 0x1FF,
+                       current.z[0], current.z[1], 0, 0);
     }
 }
 

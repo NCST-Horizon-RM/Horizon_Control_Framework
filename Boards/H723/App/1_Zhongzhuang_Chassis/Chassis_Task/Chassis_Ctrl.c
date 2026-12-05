@@ -38,8 +38,8 @@ uint8_t Chassis_Init(Chassis_Cfg_t *cfg, Chassis_Type_e type)
     cfg->torque_to_raw = ((1.0f / (15.7647f * 0.0157f * 0.85f)) * (16384.0f / 20.0f));
     cfg->steer_offset[0] = -120.0f * DEG2RAD;
     cfg->steer_offset[1] = -120.0f * DEG2RAD;
-    cfg->steer_offset[2] =  60.0f * DEG2RAD;
-    cfg->steer_offset[3] =  60.0f * DEG2RAD;
+    cfg->steer_offset[2] =  60.0f  * DEG2RAD;
+    cfg->steer_offset[3] =  60.0f  * DEG2RAD;
 
     switch (type) {
         case MECANUM:
@@ -56,8 +56,8 @@ uint8_t Chassis_Init(Chassis_Cfg_t *cfg, Chassis_Type_e type)
             break;
         case SWERVE:
             cfg->wheel_r = 0.06f;
-            cfg->Lx = 0.2f;
-            cfg->Ly = 0.22f;
+            cfg->Lx = 0.34f;
+            cfg->Ly = 0.44f;
             cfg->gear_ratio = 15.76f;
             break;
         default:
@@ -226,14 +226,14 @@ void Chassis_Control_Task(const Chassis_Motor_Group_t *c_motor, const IMU_Data_t
     }
     //电流发送
     if (!is_system_locked)
-    {
+    {5
         DJI_Motor_Send(&hfdcan1, 0x200,
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[0],
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[1],
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[2],
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[3]);
 
-        DJI_Motor_Send(&hfdcan2, 0x1FE,
+        DJI_Motor_Send(&hfdcan1, 0x1FE,
                        (int16_t)chassis_ctrl.Steer_S[0].Output,
                        (int16_t)chassis_ctrl.Steer_S[1].Output,
                        (int16_t)chassis_ctrl.Steer_S[2].Output,

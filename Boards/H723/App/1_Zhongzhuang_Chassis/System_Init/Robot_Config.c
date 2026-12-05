@@ -19,6 +19,7 @@
 Chassis_Motor_Group_t chassis_motors;
 Gimbal_Motor_Group_t gimbal_motors;
 Shoot_Motor_Group_t shoot_motors;
+Gantry_Motor_Group_t gantry_motors;
 
 Referee_Data_t Referee;
 static uint8_t Referee_Rx_Buf[2][REFEREE_RXFRAME_LENGTH]__attribute__((section(".RAM_D2")));
@@ -74,6 +75,23 @@ OFFLINE_NODE(&gimbal_motors.DJI_3508_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
 CAN_RX_NODE(FDCAN3, 0x288, &cap, Power_Cap_Rx);
 OFFLINE_NODE(&cap.get.offline, CAP_OFFLINE_TIME, GROUP_NONE);
+
+// 龙门架单独检查每个轴；CAN2 的 C610 ID1/2/3 对应 0x200 电流帧槽1/2/3。
+CAN_RX_NODE(FDCAN2, 0x201, &gantry_motors.x[0], Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.x[0].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
+
+CAN_RX_NODE(FDCAN2, 0x202, &gantry_motors.x[1], Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.x[1].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
+
+CAN_RX_NODE(FDCAN2, 0x203, &gantry_motors.y, Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.y.data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
+
+// CAN3 的 C620 ID5/6 对应 0x1FF 电流帧槽1/2，修改接线时同步检查发送处。
+CAN_RX_NODE(FDCAN3, 0x205, &gantry_motors.z[0], Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.z[0].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
+
+CAN_RX_NODE(FDCAN3, 0x206, &gantry_motors.z[1], Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.z[1].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
 
 // 设备通过链接器段自动装配，无需运行时注册
 void Robot_Config_Init(void)

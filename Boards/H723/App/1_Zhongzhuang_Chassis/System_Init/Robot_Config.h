@@ -13,6 +13,7 @@
 #include "DBUS.h"
 #include "VT13.h"
 #include "Power_CAP.h"
+#include "Longmenjia_Ctrl.h"
 
 typedef struct __attribute__((aligned(4))){
     DJI_MOTOR_DATA_Typedef DJI_3508_Chassis[4];
@@ -38,6 +39,7 @@ typedef struct __attribute__((aligned(4))){
 extern Chassis_Motor_Group_t chassis_motors;
 extern Gimbal_Motor_Group_t  gimbal_motors;
 extern Shoot_Motor_Group_t   shoot_motors;
+extern Gantry_Motor_Group_t  gantry_motors;
 
 extern Referee_Data_t Referee;
 extern DBUS_Typedef   DBUS;
