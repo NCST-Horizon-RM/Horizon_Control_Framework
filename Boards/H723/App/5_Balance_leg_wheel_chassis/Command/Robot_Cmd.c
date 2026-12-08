@@ -82,12 +82,13 @@ static void Cmd_Update_Remote_Ctrl(void)
     }
     else {
         chassis_cmd.target_length += (float)g2c.CH3 * RC_LENGTH_COEF;
-        chassis_cmd.target_length=MATH_Limit_float(chassis_cmd.target_length,0.17f,0.32f);
+        chassis_cmd.target_length=MATH_Limit_float(chassis_cmd.target_length,0.14f,0.34f);
         chassis_cmd.target_vx = (float)g2c.CH1 * RC_ROCKER_XY_COEF;
         chassis_cmd.target_roll = (float)g2c.CH0 * 0.00015f ;
 
         int16_t relative_angle = YAW_ZERO - gimbal_motors.DM4310_Yaw.Angle_now;
         chassis_cmd.offset_angle = normalize_to_pi((float)relative_angle * ENCODER_TO_RAD);
+        chassis_cmd.follow_rads = (float)g2c.yaw_rads * 0.01f;
         chassis_cmd.mode = CHASSIS_CMD_FOLLOW;
         if (g2c.Dial != 0) {
             chassis_cmd.mode = CHASSIS_CMD_SPIN;
