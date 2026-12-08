@@ -2,7 +2,7 @@
 // Created by lemon on 2026/10/16.
 //
 
-#include "rack_ctrl.h"
+#include "Rack_ctrl.h"
 
 Rack_State_e rack_state = {0};
 
