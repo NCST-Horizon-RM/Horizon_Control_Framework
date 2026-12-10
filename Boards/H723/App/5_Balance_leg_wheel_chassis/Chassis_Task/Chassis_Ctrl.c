@@ -106,9 +106,9 @@ uint8_t Chassis_Control_Init(void)
                  velocity_gains, 0, 0, 0, 0, 0, 0);
     }
     BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[0], -1.50560224f);
-    BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[1],  0.489915133f);
+    BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[1],  0.795f);
     BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[2], -2.08909842f);
-    BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[3],  0.292033000f);
+    BM_save_zeroPoint_User(&leg_motors.BM_P1010B_Leg[3],  3.5718744f);
 
     chassis_ctrl.last_applied = (SelfRighting_Torque_t){0};
     chassis_ctrl.stand_initialized = false;
@@ -202,29 +202,31 @@ static SelfRighting_Torque_t Chassis_BalanceTorque(const IMU_Data_t *imu,
     bool capturing, const float length_ref[2], float dt)
 {
     LQR_Control_t *lqr = &chassis_ctrl.lqr;
-    float yaw_measured = chassis_cmd.offset_angle;
+    float yaw_measured = normalize_to_pi(imu->yaw * DEG2RAD);
     float height = chassis_cmd.target_length;
     float roll = chassis_cmd.target_roll;
     if (capturing) {
         /* 捕获期间用 IMU 偏航，测量与参考都在同一个连续坐标系。 */
-        yaw_measured = imu->YawTotalAngle * DEG2RAD;
+        yaw_measured = normalize_to_pi(imu->yaw * DEG2RAD);
         height = Chassis_CaptureHeight(length_ref);
         roll = 0.0f;
         LQR_SetTarget(lqr, 0.0f, 0.0f, 0.0f, chassis_ctrl.capture_yaw_rad, 0.0f, 0.0f, dt);
     } else if (chassis_ctrl.step.phase == STEP_CAPTURE) {
-        yaw_measured = imu->YawTotalAngle * DEG2RAD;
+        yaw_measured = normalize_to_pi(imu->yaw * DEG2RAD);
         const float direction = chassis_ctrl.step.direction;
         const float speed = direction * clamp(direction*chassis_cmd.target_vx, 0.0f, 0.90f);
         LQR_SetTarget(lqr, speed, 0.0f, 0.0f, chassis_ctrl.capture_yaw_rad, 0.0f, 0.0f, dt);
     } else if (chassis_cmd.mode == CHASSIS_CMD_SPIN) {
         const float yaw_rate = chassis_cmd.target_vw;
-        chassis_ctrl.spin_yaw_rad = yaw_measured + normalize_to_pi(
-            chassis_ctrl.spin_yaw_rad + yaw_rate*dt - yaw_measured);
+        chassis_ctrl.spin_yaw_rad += yaw_rate * dt;
+        chassis_ctrl.spin_yaw_rad = normalize_to_pi(chassis_ctrl.spin_yaw_rad);
         LQR_SetTarget(lqr, chassis_cmd.target_vx, yaw_rate, 0.0f,
                       chassis_ctrl.spin_yaw_rad, 0.0f, 0.0f, dt);
     } else {
+        chassis_ctrl.spin_yaw_rad += chassis_cmd.follow_rads * dt;
+        chassis_ctrl.spin_yaw_rad = normalize_to_pi(chassis_ctrl.spin_yaw_rad);
         LQR_SetTarget(lqr, chassis_cmd.target_vx, chassis_cmd.follow_rads,
-                      0.0f, 0.0f, 0.0f, 0.0f, dt);
+                      0.0f, chassis_ctrl.spin_yaw_rad, 0.0f, 0.0f, dt);
     }
     Body_Support_Update(&chassis_ctrl.support, &chassis_ctrl.vmc, imu, height, roll,
                         chassis_ctrl.odometry.outstate.dot_s, dt);
@@ -408,8 +410,8 @@ void Chassis_Control_Task(const Chassis_Motor_Group_t *wheel_motors,
             LQR_Init(&chassis_ctrl.lqr);
             LESO_Init(&chassis_ctrl.leso);
             Body_Support_Reset(&chassis_ctrl.support);
-            chassis_ctrl.capture_yaw_rad = imu->YawTotalAngle * DEG2RAD;
-            chassis_ctrl.spin_yaw_rad = chassis_cmd.offset_angle;
+            chassis_ctrl.capture_yaw_rad = normalize_to_pi(imu->yaw * DEG2RAD);
+            chassis_ctrl.spin_yaw_rad = chassis_ctrl.capture_yaw_rad;
             chassis_ctrl.stand_initialized = true;
         }
         /* 台阶模式下，悬空轮速不能代表车身速度。 */
@@ -466,8 +468,8 @@ void Chassis_Control_Task(const Chassis_Motor_Group_t *wheel_motors,
                 LQR_Init(&chassis_ctrl.lqr);
                 LESO_Init(&chassis_ctrl.leso);
                 chassis_ctrl.lqr.target.position_m = chassis_ctrl.odometry.outstate.s;
-                chassis_ctrl.capture_yaw_rad = imu->YawTotalAngle * DEG2RAD;
-                chassis_ctrl.spin_yaw_rad = chassis_cmd.offset_angle;
+                chassis_ctrl.capture_yaw_rad = normalize_to_pi(imu->yaw * DEG2RAD);
+                chassis_ctrl.spin_yaw_rad = chassis_ctrl.capture_yaw_rad;
             }
         }
         /* 抬轮到落轮由台阶轨迹直接给力矩，捕获阶段回到平衡控制。 */
@@ -520,7 +522,7 @@ void Chassis_Control_Task(const Chassis_Motor_Group_t *wheel_motors,
     if (recovery.released) {
         MODE = CTRL_STAND;
         chassis_cmd.target_length = clamp(Chassis_CaptureHeight(recovery.length_ref_m), 0.14f, 0.30f);
-        chassis_ctrl.spin_yaw_rad = chassis_cmd.offset_angle;
+        chassis_ctrl.spin_yaw_rad = normalize_to_pi(imu->yaw * DEG2RAD);
     }
     Chassis_SendTorque(wheel_motors, leg_feedback, torque);
     chassis_ctrl.output_enabled = true;
