@@ -11,6 +11,20 @@
 #define VMC_LEG_MIN_LENGTH_M 0.14f
 #define VMC_LEG_MAX_LENGTH_M 0.32f
 
+/*
+ * 气弹簧补偿开关，左右腿各一个：
+ *   1 = 按气弹簧模型计算弹簧力矩，并在电机/恢复/台阶控制中补偿；
+ *   0 = 该腿视为未装气弹簧，弹簧力与力矩恒为 0。
+ * 默认值可在编译命令里用 -DVMC_AIR_SPRING_COMP_LEFT=0 覆盖；
+ * 运行中也可以直接改 vmc->spring[side].enabled（下一拍生效）。
+ */
+#ifndef VMC_AIR_SPRING_COMP_LEFT
+#define VMC_AIR_SPRING_COMP_LEFT 0
+#endif
+#ifndef VMC_AIR_SPRING_COMP_RIGHT
+#define VMC_AIR_SPRING_COMP_RIGHT 0
+#endif
+
 /** 目标腿角的绕行方向；正方向为逆时针，负方向为顺时针。 */
 typedef enum {
     VMC_ANGLE_PATH_NEGATIVE = -1,
@@ -42,9 +56,10 @@ typedef struct {
     float k;                       /**< N/m。 */
 
     float length_m;                /**< 当前气弹簧长度，m。 */
-    float force_n;                 /**< 当前气弹簧本体推力，N。 */
+    float force_n;                 /**< 当前气弹簧本体推力，N；补偿关闭时为 0。 */
     float torque_front_nm;         /**< 映射到前关节的有符号力矩，N*m，统一 VMC 坐标。 */
     float torque_back_nm;          /**< 映射到后关节的有符号力矩，N*m，统一 VMC 坐标。 */
+    bool enabled;                  /**< 该腿是否启用气弹簧补偿；false 时力与力矩恒为 0。 */
 } VMC_AirSpring_t;
 
 typedef struct {
@@ -59,6 +74,14 @@ typedef struct {
 } VMC_Control_t;
 
 void VMC_Init(VMC_Control_t *vmc, float l1, float l2, float l3, float l4);
+
+/**
+ * @brief 运行中设置单条腿的气弹簧补偿开关。
+ * @param side 0 = 左腿，1 = 右腿。
+ * @param enabled true = 按气弹簧模型补偿；false = 该腿不补偿（视为未装气弹簧）。
+ * 下一拍 VMC_Update 生效；非法 side 或 vmc 为空时不做任何操作。
+ */
+void VMC_SetAirSpringCompensation(VMC_Control_t *vmc, int side, bool enabled);
 
 /**
  * @brief 反馈中断或重新标定后清除差分历史。

@@ -21,6 +21,7 @@ typedef struct __attribute__((aligned(4))){
 } Chassis_Motor_Group_t;
 typedef struct __attribute__((aligned(4))){
     BM_MOTOR_DATA_Typedef BM_P1010B_Leg[4];
+    DM_MOTOR_DATA_Typedef DM_8009P_Leg[4];
 } Leg_Motor_Group_t;
 typedef struct __attribute__((aligned(4))){
     DM_MOTOR_DATA_Typedef DM4310_Yaw;
