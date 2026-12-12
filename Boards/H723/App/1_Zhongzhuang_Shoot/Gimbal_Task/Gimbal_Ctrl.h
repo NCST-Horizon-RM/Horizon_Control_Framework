@@ -8,14 +8,20 @@
 #include <stdint.h>
 #include "Robot_Config.h"
 #include "IMU_Task.h"
-#include "First_Order_Filter.h"
+
+typedef enum {
+    PITCH_RESUME_PENDING = 0,
+    PITCH_RESUME_RAMP,
+    PITCH_RESUME_DONE
+} Pitch_Resume_State_e;
+
 typedef struct {
     PID_t Pitch_P;
     PID_t Pitch_S;
     PID_t Yaw_P;
     PID_t Yaw_S;
-    First_Order_Filter_t Yaw_Speed_Filter;
     float real_yaw_target;
+    Pitch_Resume_State_e pitch_resume_state;
 } Gimbal_Ctrl_Block_t;
 
 typedef struct {

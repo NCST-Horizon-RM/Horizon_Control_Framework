@@ -16,8 +16,6 @@
 #include "IMU_Task.h"
 #include <math.h>
 
-#define PITCH_MAX              40.0f
-#define PITCH_MIN             -25.0f
 #define FRICTION_MAX_RPM       6500.0f
 #define FRICTION_RAMP_STEP     1.7f    //摩擦轮缓启动时长
 
@@ -26,7 +24,7 @@
 #define RC_PITCH_COEF          0.0003f
 #define RC_YAW_COEF            0.0005f
 
-#define VISION_YAW_FF_MAX      0.50f  // Yaw 速度前馈限幅，rad/s
+#define VISION_YAW_FF_MAX      1.0f  // Yaw 速度前馈限幅，rad/s
 
 #define KB_WASD_COEF           330.0f    // 键盘 WASD 速度增益
 #define KB_VW_COEF             660.0f
@@ -136,7 +134,7 @@ static void Cmd_Update_Remote_Ctrl(void)
 
         if (can_start) {
             gimbal_cmd.target_yaw = IMU_Data.yaw;
-            gimbal_cmd.target_pitch = MATH_Limit_float(IMU_Data.pitch, PITCH_MIN, PITCH_MAX);
+            gimbal_cmd.target_pitch = MATH_Limit_float(IMU_Data.pitch, GIMBAL_PITCH_MIN_DEG, GIMBAL_PITCH_MAX_DEG);
             gimbal_cmd.target_yaw_rate = 0.0f;
             gimbal_cmd.target_pitch_rate = 0.0f;
             gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
@@ -153,12 +151,12 @@ static void Cmd_Update_Remote_Ctrl(void)
 
         gimbal_cmd.target_pitch_rate = -vision.pitch_plan * DEG2RAD;
         gimbal_cmd.target_pitch = vision.pitch;
-        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
+        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, GIMBAL_PITCH_MIN_DEG, GIMBAL_PITCH_MAX_DEG);
     } else {
         // 退出自瞄时，从当前姿态接回摇杆控制。
         if (gimbal_cmd.mode == GIMBAL_CMD_AUTO_AIM) {
             gimbal_cmd.target_yaw = IMU_Data.yaw;
-            gimbal_cmd.target_pitch = MATH_Limit_float(IMU_Data.pitch, PITCH_MIN, PITCH_MAX);
+            gimbal_cmd.target_pitch = MATH_Limit_float(IMU_Data.pitch, GIMBAL_PITCH_MIN_DEG, GIMBAL_PITCH_MAX_DEG);
         }
         gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
         gimbal_cmd.target_yaw_rate = -(float)DBUS.Remote.CH2 * RC_YAW_COEF;
@@ -167,7 +165,7 @@ static void Cmd_Update_Remote_Ctrl(void)
 
         gimbal_cmd.target_pitch_rate = -(float)DBUS.Remote.CH3 * RC_PITCH_COEF;
         gimbal_cmd.target_pitch -= gimbal_cmd.target_pitch_rate;
-        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, PITCH_MIN, PITCH_MAX);
+        gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, GIMBAL_PITCH_MIN_DEG, GIMBAL_PITCH_MAX_DEG);
     }
     // S1 上档停机，中档预转，下档允许拨弹。S2 下档由视觉给出开火许可。
     Shoot_Mode_e shoot_mode = SHOOT_CMD_READY;

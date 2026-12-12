@@ -19,8 +19,7 @@
 // 直接内联在 Longmenjia_Ctrl.c 的 gantry_config、速度换算与固定距离处。
 
 // TODO: 按安装方向标定，只允许 +1 / -1；同轴目标相同，方向作用于反馈和电流。
-#define GANTRY_X_MOTOR1_DIR            1
-#define GANTRY_X_MOTOR2_DIR            1
+#define GANTRY_X_MOTOR_DIR             1
 #define GANTRY_Y_MOTOR_DIR             1
 #define GANTRY_Z_MOTOR1_DIR            1
 #define GANTRY_Z_MOTOR2_DIR            1
@@ -41,7 +40,7 @@ typedef struct {
 } Gantry_Motor_Feedback_t;
 
 typedef struct __attribute__((aligned(4))) {
-    Gantry_Motor_Feedback_t x[2]; // X 轴两台 M2006 的原始反馈
+    Gantry_Motor_Feedback_t x;    // X 轴一台 M3508 的原始反馈
     Gantry_Motor_Feedback_t y;    // Y 轴一台 M2006 的原始反馈
     Gantry_Motor_Feedback_t z[2]; // Z 轴两台 M3508 的原始反馈
 } Gantry_Motor_Group_t;
@@ -52,8 +51,8 @@ typedef struct {
     float min_m;           // 相对软件原点的最小目标坐标，单位 m
     float max_m;           // 相对软件原点的最大目标坐标，单位 m
     float max_current;     // 每台电机的电流指令幅值上限，DJI 协议原始值
-    int8_t direction[2];   // 各电机方向，只允许 +1/-1；Y 轴只使用第一个
-    uint8_t motor_count;   // 本轴实际电机数量，X/Z 为 2，Y 为 1
+    int8_t direction[2];   // 各电机方向，只允许 +1/-1；X/Y 轴只使用第一个
+    uint8_t motor_count;   // 本轴实际电机数量，X/Y 为 1，Z 为 2
 } Gantry_Axis_Config_t;
 
 typedef struct {
@@ -79,7 +78,7 @@ typedef struct {
 } Gantry_Axis_Ctrl_t;
 
 typedef struct {
-    int16_t x[2]; // X 轴两台电机的 CAN 电流指令
+    int16_t x;    // X 轴单台 M3508 的 CAN 电流指令
     int16_t y;    // Y 轴电机的 CAN 电流指令
     int16_t z[2]; // Z 轴两台电机的 CAN 电流指令
 } Gantry_Current_t;

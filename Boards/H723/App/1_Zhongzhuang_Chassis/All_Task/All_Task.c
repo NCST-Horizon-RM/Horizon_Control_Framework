@@ -116,9 +116,9 @@ void StartTask02(void *argument)
 
         TASK2_Period_S = DWT_GetDeltaT(&TASK2_DWT_Count);
         const Gantry_Current_t current = Gantry_Control_Task(&gantry_motors);
-        // CAN2 的 ID1/2/3 为 X1/X2/Y，CAN3 的 ID5/6 为 Z1/Z2。
+        // CAN2 的 C620 ID1 为 X、C610 ID3 为 Y，原 X2 槽2发送零；CAN3 的 ID5/6 为 Z1/Z2。
         DJI_Motor_Send(&hfdcan2, 0x200,
-                       current.x[0], current.x[1], current.y, 0);
+                       current.x, 0, current.y, 0);
         DJI_Motor_Send(&hfdcan3, 0x1FF,
                        current.z[0], current.z[1], 0, 0);
     }

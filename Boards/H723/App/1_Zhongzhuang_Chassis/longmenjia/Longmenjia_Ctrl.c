@@ -9,8 +9,7 @@
 #include "System_State.h"
 #include <string.h>
 
-_Static_assert((GANTRY_X_MOTOR1_DIR == 1 || GANTRY_X_MOTOR1_DIR == -1) &&
-               (GANTRY_X_MOTOR2_DIR == 1 || GANTRY_X_MOTOR2_DIR == -1) &&
+_Static_assert((GANTRY_X_MOTOR_DIR == 1 || GANTRY_X_MOTOR_DIR == -1) &&
                (GANTRY_Y_MOTOR_DIR == 1 || GANTRY_Y_MOTOR_DIR == -1) &&
                (GANTRY_Z_MOTOR1_DIR == 1 || GANTRY_Z_MOTOR1_DIR == -1) &&
                (GANTRY_Z_MOTOR2_DIR == 1 || GANTRY_Z_MOTOR2_DIR == -1),
@@ -22,10 +21,10 @@ static Gantry_Ctrl_Block_t gantry_ctrl;
 static const Gantry_Axis_Config_t gantry_config[GANTRY_AXIS_COUNT] = {
     [GANTRY_AXIS_X] = {
         .lead_m_per_rev = 0.008f,
-        .reduction_ratio = 36.0f,
+        .reduction_ratio = 19.0f, // M3508 初值，与 Z 轴一致，须按实际传动标定。
         .min_m = 0.0f, .max_m = 0.50f,
-        .max_current = 3000.0f,
-        .direction = {GANTRY_X_MOTOR1_DIR, GANTRY_X_MOTOR2_DIR}, .motor_count = 2U
+        .max_current = 5000.0f,
+        .direction = {GANTRY_X_MOTOR_DIR, 1}, .motor_count = 1U
     },
     [GANTRY_AXIS_Y] = {
         .lead_m_per_rev = 0.008f,
@@ -252,7 +251,7 @@ Gantry_Current_t Gantry_Control_Task(const Gantry_Motor_Group_t *g_motor)
     const uint32_t irq_state = __get_PRIMASK();
     __disable_irq();
     const uint32_t now = HAL_GetTick();
-    Gantry_Snapshot_Axis(GANTRY_AXIS_X, g_motor->x, now);
+    Gantry_Snapshot_Axis(GANTRY_AXIS_X, &g_motor->x, now);
     Gantry_Snapshot_Axis(GANTRY_AXIS_Y, &g_motor->y, now);
     Gantry_Snapshot_Axis(GANTRY_AXIS_Z, g_motor->z, now);
     gantry_ctrl.ch_x = DBUS.Remote.CH1;
@@ -289,8 +288,7 @@ Gantry_Current_t Gantry_Control_Task(const Gantry_Motor_Group_t *g_motor)
         }
     }
     for (uint8_t axis = 0; axis < GANTRY_AXIS_COUNT; ++axis) Gantry_Control_Axis((Gantry_Axis_e)axis);
-    current.x[0] = gantry_ctrl.axis[GANTRY_AXIS_X].motor[0].current;
-    current.x[1] = gantry_ctrl.axis[GANTRY_AXIS_X].motor[1].current;
+    current.x = gantry_ctrl.axis[GANTRY_AXIS_X].motor[0].current;
     current.y = gantry_ctrl.axis[GANTRY_AXIS_Y].motor[0].current;
     current.z[0] = gantry_ctrl.axis[GANTRY_AXIS_Z].motor[0].current;
     current.z[1] = gantry_ctrl.axis[GANTRY_AXIS_Z].motor[1].current;

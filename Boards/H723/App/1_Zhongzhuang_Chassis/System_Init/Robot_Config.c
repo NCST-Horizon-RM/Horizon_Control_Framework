@@ -76,12 +76,10 @@ OFFLINE_NODE(&gimbal_motors.DJI_3508_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 CAN_RX_NODE(FDCAN3, 0x288, &cap, Power_Cap_Rx);
 OFFLINE_NODE(&cap.get.offline, CAP_OFFLINE_TIME, GROUP_NONE);
 
-// 龙门架单独检查每个轴；CAN2 的 C610 ID1/2/3 对应 0x200 电流帧槽1/2/3。
-CAN_RX_NODE(FDCAN2, 0x201, &gantry_motors.x[0], Gantry_Motor_Resolve);
-OFFLINE_NODE(&gantry_motors.x[0].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
-
-CAN_RX_NODE(FDCAN2, 0x202, &gantry_motors.x[1], Gantry_Motor_Resolve);
-OFFLINE_NODE(&gantry_motors.x[1].data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
+// 龙门架单独检查每个轴；CAN2 的 X 为 M3508/C620 ID1，Y 为 M2006/C610 ID3。
+// 对应 0x200 电流帧槽1/3；原 X2 的 ID2 反馈不再注册，槽2发送零。
+CAN_RX_NODE(FDCAN2, 0x201, &gantry_motors.x, Gantry_Motor_Resolve);
+OFFLINE_NODE(&gantry_motors.x.data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);
 
 CAN_RX_NODE(FDCAN2, 0x203, &gantry_motors.y, Gantry_Motor_Resolve);
 OFFLINE_NODE(&gantry_motors.y.data.offline, MOTOR_OFFLINE_TIME, GROUP_NONE);

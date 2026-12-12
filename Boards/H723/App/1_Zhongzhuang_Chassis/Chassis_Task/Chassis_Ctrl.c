@@ -226,7 +226,7 @@ void Chassis_Control_Task(const Chassis_Motor_Group_t *c_motor, const IMU_Data_t
     }
     //电流发送
     if (!is_system_locked)
-    {5
+    {
         DJI_Motor_Send(&hfdcan1, 0x200,
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[0],
                        (int16_t)chassis_ctrl.Chassis_Command.wheel_torque_raw[1],

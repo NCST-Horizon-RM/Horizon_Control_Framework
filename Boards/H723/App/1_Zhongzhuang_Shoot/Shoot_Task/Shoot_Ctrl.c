@@ -49,9 +49,9 @@ uint8_t Shoot_Control_Init(void)
     shoot_ctrl.dir_sign = 1;//拨盘旋向为反
     shoot_ctrl.Feeder_Count.target_freq = 0.3;//目标弹频
 
-    shoot_ctrl.First_Lfire_speed  = -5200.0f; //一级左摩擦轮目标转速
-    shoot_ctrl.First_Rfire_speed  = 5200.0f;  //一级右摩擦轮目标转速
-    shoot_ctrl.First_Ufire_speed  = 5200.0f;  //一级上摩擦轮目标转速
+    shoot_ctrl.First_Lfire_speed  = -5100.0f; //一级左摩擦轮目标转速
+    shoot_ctrl.First_Rfire_speed  = -5100.0f;  //一级右摩擦轮目标转速
+    shoot_ctrl.First_Ufire_speed  = -5100.0f;  //一级上摩擦轮目标转速
     // shoot_ctrl.Second_Lfire_speed = -5800.0f; //二级左摩擦轮目标转速
     // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
     // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速
@@ -65,15 +65,15 @@ uint8_t Shoot_Control_Init(void)
     PID_Init(&shoot_ctrl.Bmotor_S, 30.0f, 10.0f, PID_Bmotor_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //六个摩擦轮 PID参数初始化
-    float PID_First_Lfire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
+    float PID_First_Lfire_S[3] = {6.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Lfire_S, 20000.0f, 1000.0f, PID_First_Lfire_S,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Rfire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
+    float PID_First_Rfire_S[3] = {6.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Rfire_S, 20000.0f, 1000.0f, PID_First_Rfire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
-    float PID_First_Ufire_S[3] = {5.75f,   0.0f,  0.0f};//6.75
+    float PID_First_Ufire_S[3] = {6.75f,   0.0f,  0.0f};//6.75
     PID_Init(&shoot_ctrl.First_Ufire_S, 20000.0f, 1000.0f, PID_First_Ufire_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
 
@@ -172,9 +172,9 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         return 0.0f;
     }
     if (mode == SHOOT_CMD_RUN || mode == SHOOT_CMD_FIRE) {
-        shoot_ctrl.First_Lfire_speed  = -5000.0f; //一级左摩擦轮目标转速
-        shoot_ctrl.First_Rfire_speed  = -5000.0f;  //一级右摩擦轮目标转速
-        shoot_ctrl.First_Ufire_speed  = -5000.0f;  //一级上摩擦轮目标转速//5400 15.4  5000 14.9  4800 14.3
+        shoot_ctrl.First_Lfire_speed  = -5100.0f; //一级左摩擦轮目标转速
+        shoot_ctrl.First_Rfire_speed  = -5100.0f;  //一级右摩擦轮目标转速
+        shoot_ctrl.First_Ufire_speed  = -5100.0f;  //一级上摩擦轮目标转速 //5400 15.4  5000 14.9  4800 14.3
         // shoot_ctrl.Second_Lfire_speed = 5800.0f; //二级左摩擦轮目标转速
         // shoot_ctrl.Second_Rfire_speed = 5800.0f;  //二级右摩擦轮目标转速
         // shoot_ctrl.Second_Ufire_speed = 5800.0f;  //二级上摩擦轮目标转速

@@ -7,6 +7,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+// Pitch 工作角度范围，单位为度，抬头为正。
+#define GIMBAL_PITCH_MIN_DEG    (-12.0f)
+#define GIMBAL_PITCH_MAX_DEG    37.0f
+
 // 底盘控制指令
 typedef enum {
     CHASSIS_CMD_SAFE = 0,    // 安全锁死，无输出
