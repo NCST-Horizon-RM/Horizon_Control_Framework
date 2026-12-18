@@ -150,6 +150,24 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "ACTIVE_APP": "5_Balance_leg_wheel_chassis"
             }
+        },
+        {
+            "name": "H723-8_Dart_Rack-Debug",
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/Boards/H723/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "ACTIVE_APP": "8_Dart_Rack"
+            }
+        },
+        {
+            "name": "H723-8_Dart_Rack-Release",
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/Boards/H723/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "ACTIVE_APP": "8_Dart_Rack"
+            }
         }
     ],
     "buildPresets": [
@@ -216,6 +234,14 @@
         {
             "name": "H723-5_Balance_leg_wheel_chassis-Release",
             "configurePreset": "H723-5_Balance_leg_wheel_chassis-Release"
+        },
+        {
+            "name": "H723-8_Dart_Rack-Debug",
+            "configurePreset": "H723-8_Dart_Rack-Debug"
+        },
+        {
+            "name": "H723-8_Dart_Rack-Release",
+            "configurePreset": "H723-8_Dart_Rack-Release"
         }
     ]
 }
