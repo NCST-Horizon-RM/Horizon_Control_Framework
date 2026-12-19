@@ -15,7 +15,7 @@
 
 // 数据包长度
 #define VISION_RECV_LEN 19
-#define VISION_SEND_LEN 20
+#define VISION_SEND_LEN 21
 // 帧总长度自动计算为 34
 #define SENTINEL_VISION_LEN sizeof(Sentinel_Vision_Frame_t)
 // 自动计算发送包长度 (严格等于 32 字节)
@@ -42,7 +42,7 @@ typedef struct {
     float pitch;        // 当前云台 Pitch 角度
     float yaw;          // 当前云台 Yaw 角度
     uint8_t mode;       // 当前模式 (0自瞄, 1小符, 2大符)
-    uint8_t bullet_speed; // 当前弹速
+    uint16_t bullet_speed; // 当前弹速
     float pitch_omega;  // 当前云台 Pitch 角速度
     float yaw_omega;    // 当前云台 Yaw 角速度
 } Vision_Send_t;

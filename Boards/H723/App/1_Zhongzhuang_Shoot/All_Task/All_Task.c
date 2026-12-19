@@ -117,32 +117,18 @@ void StartTask02(void *argument)
         vTaskDelayUntil(&xLastWakeTime, xTimeIncrement);
 
         TASK2_Period_S = DWT_GetDeltaT(&TASK2_DWT_Count);
-        // 快照控制目标、IMU 反馈、弹速与轮速，避免组帧期间数据交错。
-        taskENTER_CRITICAL();
-        const float pitch_position_ref = ctrl->Pitch_P.Ref;
-        const float pitch_position = IMU_Data.pitch;
-        const float pitch_speed_ref = ctrl->Pitch_S.Ref;
-        const float pitch_speed = IMU_Data.gyro[1];
-        const float yaw_position_ref = ctrl->Yaw_P.Ref;
-        const float yaw_position = IMU_Data.yaw;
-        const float yaw_speed_ref = ctrl->Yaw_S.Ref;
-        const float yaw_speed = IMU_Data.gyro[2];
-        const float bullet_speed = Referee.shoot_data.initial_speed;
-        const float left_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now;
-        const float right_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now;
-        const float upper_friction_rpm = (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now;
-        taskEXIT_CRITICAL();
-
         // CH0~3: Pitch 目标角度、实际角度、目标角速度、实际角速度。
         // CH4~7: Yaw   目标角度、实际角度、目标角速度、实际角速度。
         // CH8: 裁判系统反馈的弹丸初速度，单位为 m/s。
         // CH9~11: 左、右、上摩擦轮实际转速，单位为 rpm，保留旋转方向符号。
         // 角度单位为度，角速度单位为 rad/s；符号与云台控制器反馈一致。
         VOFA_JustFloat(&huart7, 12,
-                       pitch_position_ref, pitch_position, pitch_speed_ref, pitch_speed,
-                       yaw_position_ref, yaw_position, yaw_speed_ref, yaw_speed,
-                       bullet_speed,
-                       left_friction_rpm, right_friction_rpm, upper_friction_rpm);
+                       ctrl->Pitch_P.Ref, IMU_Data.pitch, ctrl->Pitch_S.Ref, IMU_Data.gyro[1],
+                       ctrl->Yaw_P.Ref, IMU_Data.yaw, ctrl->Yaw_S.Ref, IMU_Data.gyro[2],
+                       Referee.shoot_data.initial_speed,
+                       (float)shoot_motors.DJI_3508_First_Shoot_L.Speed_now,
+                       (float)shoot_motors.DJI_3508_First_Shoot_R.Speed_now,
+                       (float)shoot_motors.DJI_3508_First_Shoot_U.Speed_now);
     }
 }
 
