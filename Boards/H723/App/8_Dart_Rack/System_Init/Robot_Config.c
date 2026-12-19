@@ -26,7 +26,7 @@ static uint8_t DBUS_RX_DATA[18];
 
 /* ================= 链接器段自动注册 ================= */
 
-UART_RX_NODE(&huart3, 100000,0,0, 18, DBUS_RX_DATA, NULL, 18, &DBUS, DBUS_Resolved);
+UART_RX_NODE(&huart5, 100000,0,0, 18, DBUS_RX_DATA, NULL, 18, &DBUS, DBUS_Resolved);
 OFFLINE_NODE(&DBUS.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
 UART_RX_NODE(&huart1, 115200,0,0, 0, Referee_Rx_Buf[0], Referee_Rx_Buf[1], REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
