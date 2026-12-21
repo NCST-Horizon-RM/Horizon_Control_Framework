@@ -9,6 +9,7 @@
 #include "DJI_Motor.h"
 #include "DM_Motor.h"
 #include "LK_Motor.h"
+#include "AK_Motor.h"
 #include "Referee.h"
 #include "DBUS.h"
 #include "VT13.h"
@@ -19,6 +20,7 @@ typedef struct __attribute__((aligned(4))){
     DJI_MOTOR_DATA_Typedef DJI_3508_SPRING;
     DJI_MOTOR_DATA_Typedef DJI_2006_Yaw;
     DJI_MOTOR_DATA_Typedef DJI_6020_Turn;
+    AK_MOTOR_DATA_Typedef AK_80_8_Turn;
 } Dart_Rack_Motor_Group_t;
 
 
