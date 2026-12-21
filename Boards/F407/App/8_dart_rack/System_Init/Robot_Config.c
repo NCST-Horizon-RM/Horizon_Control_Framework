@@ -40,3 +40,6 @@ OFFLINE_NODE(&dart_rack_motors.DJI_2006_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL)
 
 CAN_RX_NODE(CAN1, 0x209, &dart_rack_motors.DJI_6020_Turn, DJI_Motor_Resolve);
 OFFLINE_NODE(&dart_rack_motors.DJI_6020_Turn.offline, MOTOR_OFFLINE_TIME, GIMBAL);
+
+CAN_RX_EXT_NODE(CAN1, 0x2902, &dart_rack_motors.AK_80_8_Turn, AK_Motor_IQ_Resolve);
+OFFLINE_NODE(&dart_rack_motors.AK_80_8_Turn.offline, MOTOR_OFFLINE_TIME, GIMBAL);

@@ -21,7 +21,12 @@ extern CAN_Stats_t can2_stats;
 
 typedef CAN_HandleTypeDef hcan_t;
 
-void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, uint8_t *data, uint32_t len);
+typedef enum {
+    BSP_CAN_ID_STD = 0,
+    BSP_CAN_ID_EXT
+} BSP_CAN_ID_Type_e;
+
+void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len);
 
 typedef void (*BSP_CAN_Callback_t)(void *device_ptr, uint8_t *data);
 
@@ -32,13 +37,14 @@ typedef struct {
     uint8_t is_valid;
 } BSP_CAN_Hash_Node_t;
 
-int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, void *device_ptr, BSP_CAN_Callback_t callback);
+int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, void *device_ptr, BSP_CAN_Callback_t callback);
 
 typedef struct {
     CAN_TypeDef *instance;
     uint32_t id;
     void *device_ptr;
     BSP_CAN_Callback_t resolve;
+    BSP_CAN_ID_Type_e id_type;
 } Auto_CAN_Reg_t;
 
 #ifndef MACRO_CONCAT
@@ -48,18 +54,25 @@ typedef struct {
 
 /* --- CAN 自动注册节点 --- */
 #define CAN_RX_NODE(instance_ptr, rx_id, dev_ptr_arg, callback) \
+    CAN_RX_NODE_EX(instance_ptr, rx_id, BSP_CAN_ID_STD, dev_ptr_arg, callback)
+#define CAN_RX_EXT_NODE(instance_ptr, rx_id, dev_ptr_arg, callback) \
+    CAN_RX_NODE_EX(instance_ptr, rx_id, BSP_CAN_ID_EXT, dev_ptr_arg, callback)
+#define CAN_RX_NODE_EX(instance_ptr, rx_id, type_arg, dev_ptr_arg, callback) \
 __attribute__((used, section("CAN_Reg_Sec"))) \
 static const Auto_CAN_Reg_t MACRO_CONCAT(_can_reg_, __LINE__) = { \
 .instance = instance_ptr, \
 .id = rx_id, \
 .device_ptr = dev_ptr_arg, \
-.resolve = callback \
+.resolve = callback, \
+.id_type = type_arg \
 }
 void BSP_CAN_Auto_Init(void); // 替代原来的 Auto_CAN_Router_Init
 
 
 void CAN_Config(hcan_t *hcan, uint32_t fifo);
 extern uint8_t CAN_Send_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len);
+extern uint8_t CAN_Send_Ext_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len);
+extern uint8_t CAN_Send_MsgEx(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len);
 extern uint32_t CAN_GetTxFreeLevel(hcan_t *hcan);
 
 #endif //F4_FRAMEWORK_BSP_CAN_H

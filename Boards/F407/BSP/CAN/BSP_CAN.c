@@ -14,6 +14,13 @@ CAN_Stats_t can2_stats;
 
 static BSP_CAN_Hash_Node_t BSP_Hash_Table[CAN_BUS_NUM][CAN_HASH_SIZE] = {0};
 
+#define BSP_CAN_EXT_FLAG 0x80000000U
+
+static inline uint32_t CAN_Make_Key(uint32_t id, BSP_CAN_ID_Type_e id_type)
+{
+    return id_type == BSP_CAN_ID_EXT ? (id | BSP_CAN_EXT_FLAG) : id;
+}
+
 static inline uint8_t Get_CAN_Bus_Index(hcan_t *hcan)
 {
     if (hcan->Instance == CAN1) return 0;
@@ -86,14 +93,32 @@ uint8_t DLC_To_Bytes(uint32_t dlc)  { return (dlc > 8) ? 8 : (uint8_t)dlc; }
  */
 uint8_t CAN_Send_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len)
 {
+    return CAN_Send_MsgEx(hcan, id, BSP_CAN_ID_STD, data, len);
+}
+
+uint8_t CAN_Send_Ext_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len)
+{
+    return CAN_Send_MsgEx(hcan, id, BSP_CAN_ID_EXT, data, len);
+}
+
+uint8_t CAN_Send_MsgEx(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len)
+{
+
     CAN_TxHeaderTypeDef TxHeader = {
         .DLC = Bytes_To_DLC(len),
-        .IDE = CAN_ID_STD,
         .RTR = CAN_RTR_DATA,
-        .StdId = id,
-        .ExtId = 0,
         .TransmitGlobalTime = DISABLE
     };
+    if (id_type == BSP_CAN_ID_EXT)
+    {
+        TxHeader.IDE = CAN_ID_EXT;
+        TxHeader.ExtId = id;
+    }
+    else
+    {
+        TxHeader.IDE = CAN_ID_STD;
+        TxHeader.StdId = id;
+    }
     uint32_t txMailbox;
     return (HAL_CAN_AddTxMessage(hcan, &TxHeader, data, &txMailbox) == HAL_OK) ? 0 : 1;
 }
@@ -106,38 +131,40 @@ uint32_t CAN_GetTxFreeLevel(hcan_t *hcan)
 /**
  * @brief 动态注册槽位与分发
  */
-int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, void *device_ptr, BSP_CAN_Callback_t callback)
+int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, void *device_ptr, BSP_CAN_Callback_t callback)
 {
+    uint32_t key = CAN_Make_Key(id, id_type);
     uint8_t bus_idx = Get_CAN_Bus_Index(hcan);
     if (bus_idx >= CAN_BUS_NUM) return -1;
 
-    uint32_t hash_idx = id & CAN_HASH_MASK;
+    uint32_t hash_idx = key & CAN_HASH_MASK;
     uint32_t start_idx = hash_idx;
     while (BSP_Hash_Table[bus_idx][hash_idx].is_valid == 1 &&
-           BSP_Hash_Table[bus_idx][hash_idx].id != id)
+           BSP_Hash_Table[bus_idx][hash_idx].id != key)
     {
         hash_idx = (hash_idx + 1) & CAN_HASH_MASK;
         if (hash_idx == start_idx) return -2; // 表满
     }
     // 写入（覆盖或新增）
-    BSP_Hash_Table[bus_idx][hash_idx].id = id;
+    BSP_Hash_Table[bus_idx][hash_idx].id = key;
     BSP_Hash_Table[bus_idx][hash_idx].device_ptr = device_ptr;
     BSP_Hash_Table[bus_idx][hash_idx].resolve = callback;
     BSP_Hash_Table[bus_idx][hash_idx].is_valid = 1;
     return 0;
 }
 
-void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, uint8_t *data, uint32_t len)
+void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len)
 {
+    uint32_t key = CAN_Make_Key(identifier, id_type);
     (void)len;
     uint8_t bus_idx = Get_CAN_Bus_Index(hcan);
     if (bus_idx >= CAN_BUS_NUM) return;
 
-    uint32_t hash_idx = identifier & CAN_HASH_MASK;
+    uint32_t hash_idx = key & CAN_HASH_MASK;
     uint32_t start_idx = hash_idx;
     while (BSP_Hash_Table[bus_idx][hash_idx].is_valid == 1)
     {
-        if (BSP_Hash_Table[bus_idx][hash_idx].id == identifier)
+        if (BSP_Hash_Table[bus_idx][hash_idx].id == key)
         {
             if (BSP_Hash_Table[bus_idx][hash_idx].resolve != NULL)
                 BSP_Hash_Table[bus_idx][hash_idx].resolve(BSP_Hash_Table[bus_idx][hash_idx].device_ptr, data);
@@ -156,7 +183,7 @@ void BSP_CAN_Auto_Init(void)
     const Auto_CAN_Reg_t *node = &__start_CAN_Reg_Sec;
     for (; node < &__stop_CAN_Reg_Sec; node++) {
         hcan_t temp_hcan = { .Instance = node->instance };
-        BSP_CAN_Register_Slot(&temp_hcan, node->id, node->device_ptr, node->resolve);
+        BSP_CAN_Register_Slot(&temp_hcan, node->id, node->id_type, node->device_ptr, node->resolve);
     }
 }
 
@@ -169,8 +196,17 @@ static inline void CAN_Rx_FIFO_Process(hcan_t *hcan, uint32_t fifo, CAN_Stats_t 
     while (HAL_CAN_GetRxFifoFillLevel(hcan, fifo) > 0) {
         if (HAL_CAN_GetRxMessage(hcan, fifo, &rx_header, rx_data) == HAL_OK) {
             if (stats) stats->rx_count++;
-            if ((rx_header.IDE == CAN_ID_STD) && (rx_header.RTR == CAN_RTR_DATA)) {
-                CAN_App_Frame_Dispatch(hcan, rx_header.StdId, rx_data, DLC_To_Bytes(rx_header.DLC));
+            if (rx_header.RTR == CAN_RTR_DATA) {
+                uint32_t id;
+                BSP_CAN_ID_Type_e id_type;
+                if (rx_header.IDE == CAN_ID_EXT) {
+                    id = rx_header.ExtId;
+                    id_type = BSP_CAN_ID_EXT;
+                } else {
+                    id = rx_header.StdId;
+                    id_type = BSP_CAN_ID_STD;
+                }
+                CAN_App_Frame_Dispatch(hcan, id, id_type, rx_data, DLC_To_Bytes(rx_header.DLC));
             }
         } else {
             if (stats) stats->error_count++;

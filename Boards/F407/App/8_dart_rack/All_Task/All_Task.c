@@ -15,6 +15,7 @@
 #include "System_Indicator.h"
 #include "VT13.h"
 #include "Vofa.h"
+#include "test.h"
 // 指令中心任务 200Hz
 static uint32_t CMD_DWT_Count = 0;
 static float cmd_period_s = 0.0f;
@@ -75,7 +76,6 @@ void Motor_Task(void *argument)
 
         motor_period_s = DWT_GetDeltaT(&motor_DWT_Count);
 
-
     }
 }
 
@@ -94,6 +94,7 @@ void StartTask01(void *argument)
 
         TASK1_Period_S = DWT_GetDeltaT(&TASK1_DWT_Count);
         //在这里加代码
+        Test_f();
     }
 }
 

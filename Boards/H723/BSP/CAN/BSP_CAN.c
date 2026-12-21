@@ -1,6 +1,13 @@
 #include "BSP_CAN.h"
 #include "BSP_DWT.h"
 
+#define BSP_CAN_EXT_FLAG 0x80000000U
+
+static inline uint32_t CAN_Make_Key(uint32_t id, BSP_CAN_ID_Type_e id_type)
+{
+    return id_type == BSP_CAN_ID_EXT ? (id | BSP_CAN_EXT_FLAG) : id;
+}
+
 /**
  * @brief FDCAN外设配置函数
  * @param hcan CAN句柄
@@ -45,8 +52,9 @@ void CAN_Config(hcan_t *hcan, FDCAN_Work_Mode_e mode, uint32_t fifo)
     if (HAL_FDCAN_ConfigFilter(hcan, &sFilterConfig) != HAL_OK) Error_Handler();
 
     // 全局过滤配置：拒绝远程帧，拒绝不匹配的扩展帧，允许所有标准帧
-    if (HAL_FDCAN_ConfigGlobalFilter(hcan, FDCAN_REJECT, FDCAN_REJECT,
-                                    FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE) != HAL_OK) Error_Handler();
+    uint32_t ext_fifo = (fifo == FDCAN_RX_FIFO0) ? FDCAN_ACCEPT_IN_RX_FIFO0 : FDCAN_ACCEPT_IN_RX_FIFO1;
+    if (HAL_FDCAN_ConfigGlobalFilter(hcan, FDCAN_REJECT, ext_fifo,
+                                    FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK) Error_Handler();
 
     // 根据选择的 FIFO 开启对应的中断源
     uint32_t it_source = FDCAN_IT_BUS_OFF |
@@ -134,9 +142,20 @@ uint8_t DLC_To_Bytes(uint32_t dlc) {
  */
 uint8_t CAN_Send_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len)
 {
+    return CAN_Send_MsgEx(hcan, id, BSP_CAN_ID_STD, data, len);
+}
+
+uint8_t CAN_Send_Ext_Msg(hcan_t *hcan, uint32_t id, uint8_t *data, uint32_t len)
+{
+    return CAN_Send_MsgEx(hcan, id, BSP_CAN_ID_EXT, data, len);
+}
+
+uint8_t CAN_Send_MsgEx(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len)
+{
+
     FDCAN_TxHeaderTypeDef TxHeader = {
         .Identifier = id, // 标准帧ID
-        .IdType = FDCAN_STANDARD_ID, // 标准帧
+        .IdType = (id_type == BSP_CAN_ID_EXT) ? FDCAN_EXTENDED_ID : FDCAN_STANDARD_ID, // 标准帧
         .TxFrameType = FDCAN_DATA_FRAME, // 数据帧
         .DataLength = Bytes_To_DLC(len), // 根据长度转换为DLC
         .ErrorStateIndicator = FDCAN_ESI_ACTIVE, // 错误状态指示器：主动状态
@@ -227,7 +246,7 @@ void BSP_CAN_Auto_Init(void)
     for (; node < &__stop_CAN_Reg_Sec; node++)
     {
         hcan_t temp_hcan = { .Instance = node->instance };
-        BSP_CAN_Register_Slot(&temp_hcan, node->id, node->device_ptr, node->resolve);
+        BSP_CAN_Register_Slot(&temp_hcan, node->id, node->id_type, node->device_ptr, node->resolve);
     }
 }
 
@@ -249,22 +268,23 @@ static inline int8_t Get_CAN_Bus_Index(hcan_t *hcan)
 /**
  * @brief 动态注册槽位函数：供应用层初始化时调用，用于填充哈希表
  */
-int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, void *device_ptr, BSP_CAN_Callback_t callback)
+int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, BSP_CAN_ID_Type_e id_type, void *device_ptr, BSP_CAN_Callback_t callback)
 {
+    uint32_t key = CAN_Make_Key(id, id_type);
     uint8_t bus_idx = Get_CAN_Bus_Index(hcan);
     if (bus_idx >= CAN_BUS_NUM) return -1;
 
-    uint32_t hash_idx = id & CAN_HASH_MASK;
+    uint32_t hash_idx = key & CAN_HASH_MASK;
     uint32_t start_idx = hash_idx;
     // 线性探测：跳过已占用且 ID 不同的槽位
     while (BSP_Hash_Table[bus_idx][hash_idx].is_valid == 1 &&
-           BSP_Hash_Table[bus_idx][hash_idx].id != id)
+           BSP_Hash_Table[bus_idx][hash_idx].id != key)
     {
         hash_idx = (hash_idx + 1) & CAN_HASH_MASK;
         if (hash_idx == start_idx) return -2;   // 表满
     }
     // 此时 hash_idx 指向空槽或相同 ID 的槽，直接写入（覆盖旧值）
-    BSP_Hash_Table[bus_idx][hash_idx].id = id;
+    BSP_Hash_Table[bus_idx][hash_idx].id = key;
     BSP_Hash_Table[bus_idx][hash_idx].device_ptr = device_ptr;
     BSP_Hash_Table[bus_idx][hash_idx].resolve = callback;
     BSP_Hash_Table[bus_idx][hash_idx].is_valid = 1;
@@ -274,18 +294,19 @@ int BSP_CAN_Register_Slot(hcan_t *hcan, uint32_t id, void *device_ptr, BSP_CAN_C
 /**
  * @brief O(1) 级中断分发
  */
-void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, uint8_t *data, uint32_t len)
+void CAN_App_Frame_Dispatch(hcan_t *hcan, uint32_t identifier, BSP_CAN_ID_Type_e id_type, uint8_t *data, uint32_t len)
 {
+    uint32_t key = CAN_Make_Key(identifier, id_type);
     (void)len;
     uint8_t bus_idx = Get_CAN_Bus_Index(hcan);
     if (bus_idx >= CAN_BUS_NUM) return;
 
-    uint32_t hash_idx = identifier & CAN_HASH_MASK;
+    uint32_t hash_idx = key & CAN_HASH_MASK;
     uint32_t start_idx = hash_idx;
 
     while (BSP_Hash_Table[bus_idx][hash_idx].is_valid == 1)
     {
-        if (BSP_Hash_Table[bus_idx][hash_idx].id == identifier)
+        if (BSP_Hash_Table[bus_idx][hash_idx].id == key)
         {
             if (BSP_Hash_Table[bus_idx][hash_idx].resolve != NULL) {
                 BSP_Hash_Table[bus_idx][hash_idx].resolve(BSP_Hash_Table[bus_idx][hash_idx].device_ptr, data);
@@ -322,7 +343,11 @@ static inline void FDCAN_Rx_FIFO_Process(hcan_t *hcan, uint32_t fifo, uint32_t i
             break;
         }
         if (stats) stats->rx_count++;
-        CAN_App_Frame_Dispatch(hcan, rx_header.Identifier, rx_data, DLC_To_Bytes(rx_header.DataLength));
+        if (rx_header.RxFrameType == FDCAN_DATA_FRAME)
+        {
+            BSP_CAN_ID_Type_e id_type = (rx_header.IdType == FDCAN_EXTENDED_ID) ? BSP_CAN_ID_EXT : BSP_CAN_ID_STD;
+            CAN_App_Frame_Dispatch(hcan, rx_header.Identifier, id_type, rx_data, DLC_To_Bytes(rx_header.DataLength));
+        }
         if (fill_level > 64) break;
     }
 }
