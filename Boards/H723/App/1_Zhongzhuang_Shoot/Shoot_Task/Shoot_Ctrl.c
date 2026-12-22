@@ -14,6 +14,7 @@
 
 // 弹槽对齐基准，单位为电机编码器计数，填入实测对齐位置。
 #define FEED_ZERO_OFFSET_COUNTS 682.665f
+#define FEED_FINISH_ERROR_COUNTS 30.0f //拨弹到位误差，编码器计数
 
 static Shoot_Ctrl_Block_t shoot_ctrl;
 
@@ -107,7 +108,11 @@ void Automatic_Shoot_Control(const Shoot_Motor_Group_t *g_motor)
 float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
     static uint32_t last_shot_time = 0;
     static bool is_init = false;
+    static bool is_feeding = false;   //正在执行当前一格
+    static bool shot_pending = false; //等待执行的单发请求
     static float smooth_ref = 0.0f;
+    static float feed_target = 0.0f;
+
     // 空指针保护
     if (g_motor == NULL ) {
         System_State_Report(ID_SHOOT, STATUS_ERROR);
@@ -123,7 +128,19 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
     bool is_system_locked = (sys_state.global_mode == GLOBAL_SAFE_LOCK ||
                              sys_state.global_mode == GLOBAL_STANDBY ||
                              sys_state.global_mode == GLOBAL_INIT_STAGE);
+    //保存进入这里之前的中断屏蔽状态
+    const uint32_t primask = __get_PRIMASK();
+    //暂时屏蔽可屏蔽中断
+    __disable_irq();
+
     const Shoot_Mode_e mode = shoot_cmd.mode;
+    const bool feed_enable = shoot_cmd.feed_enable;
+    const bool trigger_auto = shoot_cmd.trigger_auto;
+    const bool trigger_single = shoot_cmd.trigger_single;
+    //当前请求已经读取，清除共享的单发请求标志
+    shoot_cmd.trigger_single = false;
+    //恢复进入前的中断屏蔽状态
+    __set_PRIMASK(primask);
     if (mode == SHOOT_CMD_SAFE || is_system_locked)
     {
         // 清空PID
@@ -138,6 +155,8 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         shoot_ctrl.Bmotor_P.Ref = g_motor->DM4310_Feed.Angle_Infinite;
         smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
         is_init = false;
+        is_feeding = false;
+        shot_pending = false;
         Shoot_Send_Friction_Current(0, 0, 0);
         return 0.0f;
     }
@@ -168,6 +187,8 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
         PID_Clear(&shoot_ctrl.Bmotor_P);
         PID_Clear(&shoot_ctrl.Bmotor_S);
         is_init = false;
+        is_feeding = false;
+        shot_pending = false;
         Shoot_Send_Friction_Current(0, 0, 0);
         return 0.0f;
     }
@@ -181,74 +202,112 @@ float Shoot_Control_Task(const Shoot_Motor_Group_t *g_motor, float dt) {
     }
 
     float feed_current = 0.0f;
-    if (mode == SHOOT_CMD_FIRE) {
+
+if (!feed_enable)
+{
+    PID_Clear(&shoot_ctrl.Bmotor_P);
+    PID_Clear(&shoot_ctrl.Bmotor_S);
+    is_init = false;
+    is_feeding = false;
+    shot_pending = false;
+}
+else
+{
+    //空闲时记录单发请求
+    if (trigger_single && !is_feeding)
+    {
+        shot_pending = true;
+    }
+
+    uint32_t now = HAL_GetTick();
+    uint32_t interval = (uint32_t)(1000.0f /
+                                  shoot_ctrl.Feeder_Count.target_freq);
+
+    //首发立即启动，后续满足间隔且当前一格完成后再启动
+    if (!is_feeding && (shot_pending || trigger_auto) &&
+        (!is_init || now - last_shot_time >= interval))
+    {
         if (!is_init)
         {
             smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
-            // 槽索引与 READY 分支使用同一零点基准和旋转方向。
-            shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign *
-                (int32_t)ceilf((smooth_ref - FEED_ZERO_OFFSET_COUNTS) /
-                              shoot_ctrl.Counts_Shoot - 0.1f);
-            is_init = true;
-        }
-        uint32_t now = HAL_GetTick();
-        float interval = 1000.0f / shoot_ctrl.Feeder_Count.target_freq;
-        if (now - last_shot_time >= (uint32_t)interval) {
-            float current_target_angle = FEED_ZERO_OFFSET_COUNTS +
+
+            //按旋转方向选择前方最近的槽位
+            shoot_ctrl.Feeder_Count.target_pos_cnt = (int32_t)floorf(
+                (smooth_ref - FEED_ZERO_OFFSET_COUNTS) *
+                (float)shoot_ctrl.dir_sign / shoot_ctrl.Counts_Shoot) + 1;
+
+            float first_target = FEED_ZERO_OFFSET_COUNTS +
                 (float)shoot_ctrl.Feeder_Count.target_pos_cnt *
                 shoot_ctrl.Counts_Shoot * (float)shoot_ctrl.dir_sign;
-            float angle_error = fabsf(current_target_angle - g_motor->DM4310_Feed.Angle_Infinite);
-            // 拨盘跟上当前目标后才继续进位。
-            if (angle_error < (0.5f * shoot_ctrl.Counts_Shoot)) {
-                shoot_ctrl.Feeder_Count.target_pos_cnt ++;
-            }
-            else {
-                System_State_Report(ID_SHOOT, STATUS_ERROR);
-                shoot_ctrl.Bmotor_P.Ref = smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
-                shoot_ctrl.Feeder_Count.target_pos_cnt = shoot_ctrl.dir_sign *
-                    (int32_t)ceilf((smooth_ref - FEED_ZERO_OFFSET_COUNTS) /
-                                  shoot_ctrl.Counts_Shoot - 0.1f);
-            }
-            last_shot_time = now;
-        }
-        // 统一目标计算与运动平滑控制
-        float final_target = FEED_ZERO_OFFSET_COUNTS +
-            (float)shoot_ctrl.Feeder_Count.target_pos_cnt *
-            shoot_ctrl.Counts_Shoot * (float)shoot_ctrl.dir_sign;
-        //连发
-        if (shoot_ctrl.use_smoothing ==1)//使用平滑模式
-        {
-            float step = (shoot_ctrl.Feeder_Count.target_freq * shoot_ctrl.Counts_Shoot) * dt;
 
-            if (smooth_ref > final_target)
+            //已在该槽位的到位范围内，本次继续进一格
+            if (fabsf(first_target - smooth_ref) < FEED_FINISH_ERROR_COUNTS)
             {
-                smooth_ref -= step;
-                if (smooth_ref < final_target) smooth_ref = final_target;
-            } else if (smooth_ref < final_target)
-            {
-                smooth_ref += step;
-                if (smooth_ref > final_target) smooth_ref = final_target;
+                shoot_ctrl.Feeder_Count.target_pos_cnt++;
             }
-        }
-        else if(shoot_ctrl.use_smoothing ==0)
-        {
-            smooth_ref = final_target;
+
+            is_init = true;
         }
         else
         {
-            smooth_ref = g_motor->DM4310_Feed.Angle_Infinite;
+            //后续发弹直接进一格
+            shoot_ctrl.Feeder_Count.target_pos_cnt++;
         }
+
+        //每次目标都由固定零点和弹槽索引计算
+        feed_target = FEED_ZERO_OFFSET_COUNTS +
+            (float)shoot_ctrl.Feeder_Count.target_pos_cnt *
+            shoot_ctrl.Counts_Shoot * (float)shoot_ctrl.dir_sign;
+
+        is_feeding = true;
+        shot_pending = false;
+        last_shot_time = now;
+    }
+
+    //视觉归零后继续跟踪已确定的目标
+    if (is_init)
+    {
+        if (shoot_ctrl.use_smoothing)
+        {
+            float step = shoot_ctrl.Feeder_Count.target_freq *
+                         shoot_ctrl.Counts_Shoot * dt;
+
+            if (smooth_ref > feed_target)
+            {
+                smooth_ref -= step;
+                if (smooth_ref < feed_target)
+                    smooth_ref = feed_target;
+            }
+            else if (smooth_ref < feed_target)
+            {
+                smooth_ref += step;
+                if (smooth_ref > feed_target)
+                    smooth_ref = feed_target;
+            }
+        }
+        else
+        {
+            smooth_ref = feed_target;
+        }
+
         shoot_ctrl.Bmotor_P.Ref = smooth_ref;
-        PID_Calculate(&shoot_ctrl.Bmotor_P, g_motor->DM4310_Feed.Angle_Infinite, shoot_ctrl.Bmotor_P.Ref);
-        PID_Calculate(&shoot_ctrl.Bmotor_S, g_motor->DM4310_Feed.Speed_now, shoot_ctrl.Bmotor_P.Output);
+        PID_Calculate(&shoot_ctrl.Bmotor_P,
+                      g_motor->DM4310_Feed.Angle_Infinite,
+                      shoot_ctrl.Bmotor_P.Ref);
+        PID_Calculate(&shoot_ctrl.Bmotor_S,
+                      g_motor->DM4310_Feed.Speed_now,
+                      shoot_ctrl.Bmotor_P.Output);
         feed_current = shoot_ctrl.Bmotor_S.Output;
+
+        //到位后完成当前一格
+        if (is_feeding &&
+            fabsf(feed_target - g_motor->DM4310_Feed.Angle_Infinite)
+                < FEED_FINISH_ERROR_COUNTS)
+        {
+            is_feeding = false;
+        }
     }
-    else if (is_init) {
-        // 停止拨弹后丢弃旧目标，下次从拨盘当前位置重新对齐。
-        PID_Clear(&shoot_ctrl.Bmotor_P);
-        PID_Clear(&shoot_ctrl.Bmotor_S);
-        is_init = false;
-    }
+}
     shoot_ctrl.First_Lfire_S.Ref=shoot_ctrl.First_Lfire_speed;
     shoot_ctrl.First_Rfire_S.Ref=shoot_ctrl.First_Rfire_speed;
     shoot_ctrl.First_Ufire_S.Ref=shoot_ctrl.First_Ufire_speed;

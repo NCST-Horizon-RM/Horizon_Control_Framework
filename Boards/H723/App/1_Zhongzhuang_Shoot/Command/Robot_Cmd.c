@@ -38,6 +38,8 @@
 Chassis_Cmd_t chassis_cmd = {0};
 Gimbal_Cmd_t gimbal_cmd = {0};
 Shoot_Cmd_t shoot_cmd = {0};
+static Vision_Recv_t vision_fire_frame = {0};
+static volatile bool vision_fire_pending = false;
 volatile float vision_yaw_ff_gain = 0.0f;//0.125
 
 //双板通讯
@@ -97,6 +99,8 @@ static void Cmd_Handle_Safe_Mode(void)
     chassis_cmd.target_vy = 0.0f;
     chassis_cmd.target_vw = 0.0f;
 
+    vision_fire_pending = false;
+    shoot_cmd.feed_enable = false;
     shoot_cmd.trigger_single = false;
     shoot_cmd.trigger_auto   = false;
     shoot_cmd.bullet_speed = 0.0f;
@@ -107,12 +111,22 @@ static void Cmd_Handle_Safe_Mode(void)
  */
 static void Cmd_Update_Remote_Ctrl(void)
 {
-    // 同一控制周期内，云台目标和开火许可使用同一帧视觉数据。
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
+
     const uint8_t s1 = DBUS.Remote.S1;
     const uint8_t s2 = DBUS.Remote.S2;
-    const Vision_Recv_t vision = vision_Recv;
+    const bool trigger_single = vision_fire_pending && s1 == 2 && s2 == 2;
+    Vision_Recv_t vision = vision_Recv;
+
+    if (trigger_single)
+    {
+        //云台目标和单发请求使用同一帧视觉数据
+        vision = vision_fire_frame;
+        vision.offline.is_online = HAL_GetTick() - vision.offline.last_feed_tick < VISION_OFFLINE_TIME;
+    }
+    vision_fire_pending = false;
+
     __set_PRIMASK(primask);
 
     const bool vision_tracking = (s2 == 2 || s2 == 3) &&
@@ -140,7 +154,7 @@ static void Cmd_Update_Remote_Ctrl(void)
             gimbal_cmd.mode = GIMBAL_CMD_MANUAL;
             startup_target_set = true;
         }
-    } else if (vision_tracking) {
+    }if (startup_target_set && vision_tracking) {
         gimbal_cmd.mode = GIMBAL_CMD_AUTO_AIM;
         // Vision_Decode 已将 yaw_plan 转为 rad/s。
         gimbal_cmd.target_yaw_rate = MATH_Limit_float(
@@ -152,7 +166,7 @@ static void Cmd_Update_Remote_Ctrl(void)
         gimbal_cmd.target_pitch_rate = -vision.pitch_plan * DEG2RAD;
         gimbal_cmd.target_pitch = vision.pitch;
         gimbal_cmd.target_pitch = MATH_Limit_float(gimbal_cmd.target_pitch, GIMBAL_PITCH_MIN_DEG, GIMBAL_PITCH_MAX_DEG);
-    } else {
+    } else if (startup_target_set) {
         // 退出自瞄时，从当前姿态接回摇杆控制。
         if (gimbal_cmd.mode == GIMBAL_CMD_AUTO_AIM) {
             gimbal_cmd.target_yaw = IMU_Data.yaw;
@@ -175,7 +189,14 @@ static void Cmd_Update_Remote_Ctrl(void)
                                    vision.fire_command);
         shoot_mode = (s1 == 2 && fire_allowed) ? SHOOT_CMD_FIRE : SHOOT_CMD_RUN;
     }
-    shoot_cmd.trigger_single = false;
+    shoot_cmd.feed_enable = (s1 == 2);
+    shoot_cmd.trigger_auto = (shoot_mode == SHOOT_CMD_FIRE);
+
+    if (trigger_single && shoot_mode == SHOOT_CMD_FIRE)
+    {
+        shoot_cmd.trigger_single = true;
+    }
+
     shoot_cmd.mode = shoot_mode;
     chassis_cmd.mode = CHASSIS_CMD_FREE;
     chassis_cmd.target_vw = active_vw;
@@ -186,6 +207,10 @@ static void Cmd_Update_Remote_Ctrl(void)
 static void Cmd_Update_Mouse_Key(void)
 {
     shoot_cmd.mode = SHOOT_CMD_READY;
+    vision_fire_pending = false;
+    shoot_cmd.trigger_single = false;
+    shoot_cmd.trigger_auto = false;
+    shoot_cmd.feed_enable = false;
 }
 /**
  * @brief 双板数据同步逻辑
@@ -266,7 +291,20 @@ void Vision_UART_Rx_Callback(uint8_t *Data, void *device_ptr, uint16_t size)
     }
 
     Vision_Recv_t *recv = device_ptr;
-    // 在线状态由 Offline_Monitor 更新。
+
+    const bool fire_now = frame.target_found && frame.fire_command;
+    const bool fire_last = recv->target_found && recv->fire_command;
+
+    //保存有效开火许可的上升沿及其对应视觉帧
+    if (fire_now && !fire_last &&
+        DBUS.Ctrl_Mode == 0 &&
+        DBUS.Remote.S1 == 2 && DBUS.Remote.S2 == 2)
+    {
+        vision_fire_frame = frame;
+        vision_fire_pending = true;
+    }
+
+    //在线状态由 Offline_Monitor 更新
     frame.offline.is_online = recv->offline.is_online;
     *recv = frame;
 }

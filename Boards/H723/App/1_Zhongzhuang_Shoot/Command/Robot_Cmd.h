@@ -53,8 +53,9 @@ typedef enum {
 typedef struct {
     Shoot_Mode_e mode;
     float friction_rpm;      // 摩擦轮目标转速
-    bool trigger_single;     // 单发
-    bool trigger_auto;       // 连发
+    volatile bool trigger_single; //视觉单发请求
+    bool trigger_auto;            //持续开火许可
+    bool feed_enable;             //拨弹使能，S1下档有效
     float heat_max;
     float heat_now;
     float cool;
