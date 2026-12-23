@@ -39,8 +39,9 @@ Chassis_Cmd_t chassis_cmd = {0};
 Gimbal_Cmd_t gimbal_cmd = {0};
 Shoot_Cmd_t shoot_cmd = {0};
 static Vision_Recv_t vision_fire_frame = {0};
+
 static volatile bool vision_fire_pending = false;
-volatile float vision_yaw_ff_gain = 0.0f;//0.125
+volatile float vision_yaw_ff_gain = 1.0f;//0.125
 
 //双板通讯
 G2C_t g2c;

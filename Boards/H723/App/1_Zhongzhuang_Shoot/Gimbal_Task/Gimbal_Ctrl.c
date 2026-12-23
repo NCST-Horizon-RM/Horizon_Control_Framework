@@ -46,10 +46,10 @@ uint8_t Gimbal_Control_Init(void)
     Feedforward_Init(&pitch_gravity_ff, gimbal_ctrl.Pitch_S.MaxOut, Pitch_Gravity_FF,
                      0.0f, 0, 0);
     //Yaw PID参数初始化
-    float PID_Yaw_P[3] = {0.375f,   0.0f,  0.0f};
+    float PID_Yaw_P[3] = {0.395f,   0.0f,  0.0f};
     PID_Init(&gimbal_ctrl.Yaw_P, 200.0f, 30.0f, PID_Yaw_P,
         0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
-    float PID_Yaw_S[3] = {-7.25f,   -0.001f,   0.0f}; 
+    float PID_Yaw_S[3] = {-7.285f,   -0.0015f,   0.0f};
     PID_Init(&gimbal_ctrl.Yaw_S, 400.0f, 0.65f, PID_Yaw_S,
              0, 0, 0, 0, 0, Integral_Limit | ErrorHandle);
     //向系统下发底盘当前状态，准备中
