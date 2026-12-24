@@ -31,12 +31,12 @@ G2C_t g2c = {0};
 
 /* ================= 链接器段自动注册 ================= */
 
-UART_RX_NODE(&huart5, 100000,0,0, 18, DBUS_RX_DATA, NULL, 18, &DBUS, NULL);
+UART_RX_NODE(&huart5, 100000,0,0, 18, DBUS_RX_DATA, NULL, 18, &DBUS, DBUS_Resolved);
 OFFLINE_NODE(&DBUS.offline, DBUS_OFFLINE_TIME, GROUP_NONE);
 
 UART_RX_NODE(&huart7, 921600,0,0, 21, NULL, NULL, 21, NULL, VT13_Resolved);
 
-UART_RX_NODE(&huart1, 1152000, 0,0,0, Referee_Rx_Buf[0], Referee_Rx_Buf[1], REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
+UART_RX_NODE(&huart1, 115200, 0,0,0, Referee_Rx_Buf[0], Referee_Rx_Buf[1], REFEREE_RXFRAME_LENGTH, &Referee, Referee_System_Frame_Update);
 OFFLINE_NODE(&Referee.offline, REFEREE_OFFLINE_TIME, GROUP_NONE);
 
 CAN_RX_NODE(FDCAN1, 0x203, &chassis_motors.DJI_3508_Chassis[0], DJI_Motor_Resolve);
@@ -49,8 +49,6 @@ CAN_RX_NODE(FDCAN1, 0x301, &gimbal_motors.DM4310_Yaw, DM_1to4_Resolve);
 OFFLINE_NODE(&gimbal_motors.DM4310_Yaw.offline, MOTOR_OFFLINE_TIME, GIMBAL);
 
 CAN_RX_NODE(FDCAN1, 0x231, &g2c, DualBoard_CAN_Rx_Callback);
-
-CAN_RX_NODE(FDCAN1, 0x603, &Meter, CAN_Power_Rx);
 
 CAN_RX_NODE(FDCAN2, 0x51, &leg_motors.BM_P1010B_Leg[0], BM_Motor_Resolve);
 OFFLINE_NODE(&leg_motors.BM_P1010B_Leg[0].offline, MOTOR_OFFLINE_TIME, CHASSIS);

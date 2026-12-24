@@ -40,7 +40,7 @@ void Robot_Cmd_Init(void)
 void Robot_Cmd_Update(void)
 {
 
-    System_State_Report_Remote(g2c.remoteOnLine);//向系统状态模块传入遥控器在线状态
+    System_State_Report_Remote(DBUS.offline.is_online);//向系统状态模块传入遥控器在线状态
 
     if (sys_state.global_mode == GLOBAL_SAFE_LOCK ||
         sys_state.global_mode == GLOBAL_MODULE_ERROR ||
@@ -77,22 +77,21 @@ static void Cmd_Handle_Safe_Mode(void)
  */
 static void Cmd_Update_Remote_Ctrl(void)
 {
-    if (g2c.S2 != 2) {
+    if (DBUS.Remote.S2 != 2) {
         chassis_cmd.mode = CHASSIS_CMD_SAFE;
     }
     else {
-        chassis_cmd.target_length += (float)g2c.CH3 * RC_LENGTH_COEF;
-        chassis_cmd.target_length=MATH_Limit_float(chassis_cmd.target_length,0.17f,0.32f);
-        chassis_cmd.target_vx = (float)g2c.CH1 * RC_ROCKER_XY_COEF;
-        chassis_cmd.target_roll = (float)g2c.CH0 * 0.00015f ;
+        chassis_cmd.target_length += (float)(g2c.CH3 + DBUS.Remote.CH3) * RC_LENGTH_COEF;
+        chassis_cmd.target_length=MATH_Limit_float(chassis_cmd.target_length,0.14f,0.34f);
+        chassis_cmd.target_vx = (float)(g2c.CH1 + DBUS.Remote.CH1) * RC_ROCKER_XY_COEF;
+        chassis_cmd.target_roll = (float)(g2c.CH0 + DBUS.Remote.CH0) * 0.00015f ;
 
         int16_t relative_angle = YAW_ZERO - gimbal_motors.DM4310_Yaw.Angle_now;
         chassis_cmd.offset_angle = normalize_to_pi((float)relative_angle * ENCODER_TO_RAD);
-        chassis_cmd.mode = CHASSIS_CMD_FOLLOW;
-        if (g2c.Dial != 0) {
-            chassis_cmd.mode = CHASSIS_CMD_SPIN;
-            chassis_cmd.target_vw = (float)g2c.Dial * RC_ROCKER_VW_COEF;
-        }
+        chassis_cmd.follow_rads = (float)g2c.yaw_rads * 0.01f;
+        chassis_cmd.mode = CHASSIS_CMD_SPIN;
+        chassis_cmd.target_vw = (float)(g2c.Dial - DBUS.Remote.CH2) * RC_ROCKER_VW_COEF;
+
     }
     chassis_cmd.mode_last = chassis_cmd.mode;
 }

@@ -4,6 +4,7 @@
 #ifndef H7_FRAMEWORK_KALMAN_OBSERVER_H
 #define H7_FRAMEWORK_KALMAN_OBSERVER_H
 
+#include <stdbool.h>
 #include "IMU_Task.h"
 
 typedef  struct {
@@ -32,10 +33,13 @@ typedef struct {
     float last_wheel_speed;
     float left_wheel_speed_input;
     float right_wheel_speed_input;
+    float left_hip_speed_correction;
+    float right_hip_speed_correction;
     float vx_wheel;
     float vw_wheel;
     float vw_estimate;
     Estimator_OutState_t outstate;
+    bool skip_wheel_update;  // 主轮未承重时只用 IMU 预测。
 } Kalman_Observer_t;
 
 void Estimator_Leg_Init(Kalman_Observer_t *est);
@@ -48,6 +52,9 @@ void Estimator_Set_WheelSpeeds(Kalman_Observer_t *est,
                                float right_wheel_speed);
 void Estimator_Set_WheelHalfTrack(Kalman_Observer_t *est,
                                   float wheel_half_track_m);
+void Estimator_Set_LegVelocityCorrection(Kalman_Observer_t *est,
+                                         float left_correction_mps,
+                                         float right_correction_mps);
 void Estimator_QR_Change(Kalman_Observer_t *est,
                          const float Q_data[4], const float R_data[1]);
 
