@@ -79,8 +79,12 @@ void LQR_Update(LQR_Control_t *lqr, const VMC_Control_t *vmc,
     for (int output = 0; output < LQR_OUTPUT_SIZE; output++) {
         float control = lqr->u_eq[output];
         for (int state = 0; state < LQR_STATE_SIZE; state++) {
-            control -= lqr->K[output * LQR_STATE_SIZE + state] *
-                       (lqr->x[state] - lqr->x_ref[state]);
+            float error = lqr->x[state] - lqr->x_ref[state];
+            if (state == 1) {
+                /* 偏航是单圈量，误差必须先折回 ±π，否则跨界处是 ±2π */
+                error = normalize_to_pi(error);
+            }
+            control -= lqr->K[output * LQR_STATE_SIZE + state] * error;
         }
         if (leso_learning_enabled) {
             control -= LESO_COMPENSATION_SCALE * leso->disturbance[output];

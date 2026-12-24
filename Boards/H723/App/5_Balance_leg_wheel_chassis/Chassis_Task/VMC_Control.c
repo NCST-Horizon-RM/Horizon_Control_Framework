@@ -101,6 +101,11 @@ static void update_springs(VMC_Control_t *vmc)
         float gain = L / (vmc->l1 * vmc->l2 * sinf(angle));
         angle -= spring->angle_offset_rad;
         spring->length_m = hypotf(spring->s3 - spring->s2 * cosf(angle), spring->s2 * sinf(angle));
+        if (!spring->enabled) {
+            /* 该腿未装气弹簧：保留几何长度便于诊断，力和补偿力矩恒为 0。 */
+            spring->force_n = 0.0f;
+            continue;
+        }
         spring->force_n = spring->force_ref_n + spring->k * (spring->length_ref_m - spring->length_m);
         gain *= spring->force_n * spring->s2 * spring->s3 * sinf(angle) / spring->length_m;
         if (!isfinite(gain)) {
@@ -110,6 +115,14 @@ static void update_springs(VMC_Control_t *vmc)
         spring->torque_front_nm = gain * JRM[0][0];
         spring->torque_back_nm = gain * JRM[1][0];
     }
+}
+
+void VMC_SetAirSpringCompensation(VMC_Control_t *vmc, int side, bool enabled)
+{
+    if (vmc == NULL || side < 0 || side > 1) {
+        return;
+    }
+    vmc->spring[side].enabled = enabled;
 }
 
 void VMC_Init(VMC_Control_t *vmc, float l1, float l2, float l3, float l4)
@@ -128,6 +141,8 @@ void VMC_Init(VMC_Control_t *vmc, float l1, float l2, float l3, float l4)
         .k = 50.0f / 0.06f,
     };
     vmc->spring[1] = vmc->spring[0];
+    vmc->spring[0].enabled = (VMC_AIR_SPRING_COMP_LEFT != 0);
+    vmc->spring[1].enabled = (VMC_AIR_SPRING_COMP_RIGHT != 0);
 }
 
 void VMC_ResetFeedbackHistory(VMC_Control_t *vmc)
@@ -225,7 +240,6 @@ void VMC_CalcTorque(VMC_Control_t *vmc, float left_force, float right_force,
 {
     for (int side = 0; side < 2; ++side) {
         VMC_LegSite_t *leg = side ? &vmc->right : &vmc->left;
-        const VMC_AirSpring_t *spring = &vmc->spring[side];
         const float (*JRM)[2] = side ? vmc->JRM_r : vmc->JRM_l;
         VMC_ForceToTorque(JRM, side ? right_force : left_force,
                           side ? right_torque : left_torque, leg);
