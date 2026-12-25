@@ -221,6 +221,11 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h)
         UART_ReceiveToIdle_DMA(h, BSP_UART_Table[idx].rx_buf0, BSP_UART_Table[idx].dma_rx_size);
 }
 
+__weak void BSP_UART_ReleaseLine(UART_HandleTypeDef *huart)
+{
+    (void)huart;
+}
+
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *h)
 {
     BSP_UART_HD_t *p = UART_HD_Find(h);
@@ -229,11 +234,10 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *h)
     p->phase_tick = HAL_GetTick();
     p->phase = UART_HD_RX;
     uint8_t idx = Get_UART_Bus_Index(h);
-    if (UART_ReceiveDMA(h, hd_rx[idx], p->rx_expected, 0) == HAL_OK) {
-        p->rx_started = 1;
-        /* DMA 就绪后再开 RE，切换后不清接收数据。 */
-        if (HAL_HalfDuplex_EnableReceiver(h) == HAL_OK) return;
-    }
+    p->rx_started = UART_ReceiveDMA(h, hd_rx[idx], p->rx_expected, 0) == HAL_OK;
+    BSP_UART_ReleaseLine(h);
+    /* DMA 就绪后再开 RE，切换后不清接收数据。 */
+    if (p->rx_started && HAL_HalfDuplex_EnableReceiver(h) == HAL_OK) return;
     p->result = BSP_UART_HD_RX_ERROR;
     p->phase = UART_HD_FINISH;
 }
