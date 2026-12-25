@@ -24,7 +24,7 @@
 #define RC_PITCH_COEF          0.0003f
 #define RC_YAW_COEF            0.0005f
 
-#define VISION_YAW_FF_MAX      1.0f  // Yaw 速度前馈限幅，rad/s
+#define VISION_YAW_FF_MAX      1.5f  // Yaw 速度前馈限幅，rad/s
 
 #define KB_WASD_COEF           330.0f    // 键盘 WASD 速度增益
 #define KB_VW_COEF             660.0f
@@ -41,7 +41,6 @@ Shoot_Cmd_t shoot_cmd = {0};
 static Vision_Recv_t vision_fire_frame = {0};
 
 static volatile bool vision_fire_pending = false;
-volatile float vision_yaw_ff_gain = 1.0f;//0.125
 
 //双板通讯
 G2C_t g2c;
@@ -159,7 +158,7 @@ static void Cmd_Update_Remote_Ctrl(void)
         gimbal_cmd.mode = GIMBAL_CMD_AUTO_AIM;
         // Vision_Decode 已将 yaw_plan 转为 rad/s。
         gimbal_cmd.target_yaw_rate = MATH_Limit_float(
-            vision.yaw_plan * vision_yaw_ff_gain,
+            vision.yaw_plan,
             -VISION_YAW_FF_MAX, VISION_YAW_FF_MAX);
         gimbal_cmd.target_yaw = -vision.yaw;
         gimbal_cmd.target_yaw = normalize_to_pi(gimbal_cmd.target_yaw * DEG2RAD) * RAD2DEG;
